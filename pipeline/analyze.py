@@ -92,20 +92,10 @@ def save_figure(ndvi, ndmi, out, date):
     plt.close(fig)
 
 
-def main():
-    p = argparse.ArgumentParser(description="AgroPulse analysis: NDVI + NDMI + climate")
-    p.add_argument("--aoi", required=True)
-    p.add_argument("--start", required=True)
-    p.add_argument("--end", required=True)
-    p.add_argument("--out", default="/data/out")
-    p.add_argument("--max-cloud", type=float, default=20)
-    a = p.parse_args()
-
-    geom = load_geometry(a.aoi)
-    item = find_best_item(geom, a.start, a.end, a.max_cloud)
+def run_analysis(geom, start, end, out_dir, max_cloud=20):
+    item = find_best_item(geom, start, end, max_cloud)
     if item is None:
-        raise SystemExit("No Sentinel-2 scene found. Widen dates or raise --max-cloud.")
-    print(f"Scene: {item.id} | cloud: {item.properties['eo:cloud_cover']:.1f}%")
+        raise ValueError("No Sentinel-2 scene found. Widen dates or raise max_cloud.")
 
     red, transform, crs, inside = read_band(item.assets["B04"], geom)
     nir, _, _, _ = read_band(item.assets["B08"], geom)
@@ -114,7 +104,7 @@ def main():
     ndvi = norm_diff(nir, red, inside)
     ndmi = norm_diff(nir, swir, inside)
 
-    out = Path(a.out)
+    out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     save_figure(ndvi, ndmi, out, item.datetime.date())
 
@@ -124,9 +114,21 @@ def main():
         "cloud_cover": round(item.properties["eo:cloud_cover"], 3),
         "ndvi": index_stats(ndvi, dry_below=0.3),
         "ndmi": index_stats(ndmi, dry_below=0.0),
-        "climate": fetch_climate(geom, a.start, a.end),
+        "climate": fetch_climate(geom, start, end),
     }
     (out / "report.json").write_text(json.dumps(report, indent=2))
+    return report
+
+
+def main():
+    p = argparse.ArgumentParser(description="AgroPulse analysis: NDVI + NDMI + climate")
+    p.add_argument("--aoi", required=True)
+    p.add_argument("--start", required=True)
+    p.add_argument("--end", required=True)
+    p.add_argument("--out", default="/data/out")
+    p.add_argument("--max-cloud", type=float, default=20)
+    a = p.parse_args()
+    report = run_analysis(load_geometry(a.aoi), a.start, a.end, a.out, a.max_cloud)
     print(json.dumps(report, indent=2))
 
 

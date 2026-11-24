@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from app.api import plots
+from app.api import analyses, plots
 from app.core.config import settings
 from app.core.database import engine
 from app.models.models import Base
@@ -19,6 +19,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
 app.include_router(plots.router)
+app.include_router(analyses.router)
 
 
 @app.get("/health")

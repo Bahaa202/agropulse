@@ -18,6 +18,21 @@ services:
       - "8001:8000"
     volumes:
       - ./backend:/code
+      - ./data:/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: ./pipeline
+    command: python worker.py
+    env_file: .env
+    user: "${UID}:${GID}"
+    environment:
+      MPLCONFIGDIR: /tmp/mpl
+    volumes:
+      - ./pipeline:/work
+      - ./data:/data
     depends_on:
       db:
         condition: service_healthy

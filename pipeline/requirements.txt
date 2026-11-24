@@ -1,0 +1,6 @@
+pystac-client==0.8.3
+planetary-computer==1.0.0
+rasterio==1.4.1
+numpy==2.1.1
+shapely==2.0.6
+matplotlib==3.9.2

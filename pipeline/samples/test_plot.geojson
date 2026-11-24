@@ -1,0 +1,10 @@
+{
+  "type": "Feature",
+  "properties": {"name": "test_plot"},
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+      [30.30, 30.55], [30.31, 30.55], [30.31, 30.56], [30.30, 30.56], [30.30, 30.55]
+    ]]
+  }
+}

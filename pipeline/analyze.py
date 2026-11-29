@@ -15,6 +15,7 @@ from rasterio.windows import from_bounds
 from shapely.geometry import shape
 
 from ndvi import find_best_item, load_geometry, read_band
+from enrich import add_soil_and_crops
 
 
 def read_swir(asset, shape_out, transform):
@@ -71,6 +72,7 @@ def fetch_climate(geom, start, end):
         "days": len(clean("T2M")),
         "temp_mean_c": round(float(np.mean(clean("T2M"))), 1),
         "temp_max_c": round(float(np.max(clean("T2M_MAX"))), 1),
+        "temp_max_mean_c": round(float(np.mean(clean("T2M_MAX"))), 1),
         "temp_min_c": round(float(np.min(clean("T2M_MIN"))), 1),
         "rain_total_mm": round(float(np.sum(clean("PRECTOTCORR"))), 1),
         "humidity_mean_pct": round(float(np.mean(clean("RH2M"))), 1),
@@ -116,6 +118,7 @@ def run_analysis(geom, start, end, out_dir, max_cloud=20):
         "ndmi": index_stats(ndmi, dry_below=0.0),
         "climate": fetch_climate(geom, start, end),
     }
+    add_soil_and_crops(report, geom)
     (out / "report.json").write_text(json.dumps(report, indent=2))
     return report
 

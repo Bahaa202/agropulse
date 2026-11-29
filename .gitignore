@@ -8,3 +8,4 @@ data/
 *.tif
 .DS_Store
 Caddyfile
+.pytest_cache/

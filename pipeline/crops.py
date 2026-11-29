@@ -26,12 +26,24 @@ def classify(score):
     return "Unsuitable"
 
 
-def rank_crops(inputs):
+def season_temps(monthly, months):
+    idx = [m - 1 for m in months]
+    mean = lambda arr: sum(arr[i] for i in idx) / len(idx)
+    return round(mean(monthly["t2m"]), 1), round(mean(monthly["t2m_max"]), 1)
+
+
+def rank_crops(inputs, monthly=None):
+    """inputs: soil values (and optionally temps). monthly: climatology, used to
+    compute each crop's temperatures over its own growing season."""
     results = []
     for name, spec in CROPS.items():
+        local = dict(inputs)
+        months = spec.get("season", list(range(1, 13)))
+        if monthly:
+            local["temp_mean_c"], local["temp_max_mean_c"] = season_temps(monthly, months)
         scores = {}
         for factor, rng in spec["factors"].items():
-            s = trap(inputs.get(factor), *rng)
+            s = trap(local.get(factor), *rng)
             if s is not None:
                 scores[factor] = s
         if not scores:
@@ -47,8 +59,11 @@ def rank_crops(inputs):
             "score": score,
             "class": classify(score),
             "limiting_factor": lim if limited else None,
-            "limiting_value": inputs.get(lim) if limited else None,
+            "limiting_value": local.get(lim) if limited else None,
             "factors_used": len(scores),
+            "season": months,
+            "season_temp_mean_c": local.get("temp_mean_c"),
+            "season_temp_max_c": local.get("temp_max_mean_c"),
         })
     results.sort(key=lambda r: r["score"], reverse=True)
     return results

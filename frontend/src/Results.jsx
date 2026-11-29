@@ -2,12 +2,79 @@ import { imageUrl } from './api';
 
 const f = (x, d = 2) => (x == null ? '-' : Number(x).toFixed(d));
 
+const LABELS = {
+  ph: 'pH',
+  clay_pct: 'clay',
+  sand_pct: 'sand',
+  temp_mean_c: 'mean temp',
+  temp_max_mean_c: 'max temp',
+};
+const COLORS = {
+  High: '#22c55e',
+  Moderate: '#eab308',
+  Marginal: '#f97316',
+  Unsuitable: '#ef4444',
+};
+
+function Soil({ soil, error }) {
+  if (!soil) {
+    return (
+      <div className="muted">
+        Soil data unavailable{error ? `: ${error}` : ''}. Crop ranking skipped.
+      </div>
+    );
+  }
+  return (
+    <>
+      <h3>Soil (0-30 cm)</h3>
+      <table>
+        <tbody>
+          <tr><td>pH</td><td>{f(soil.ph, 1)}</td></tr>
+          <tr><td>Clay / Sand / Silt</td>
+              <td>{f(soil.clay_pct, 0)} / {f(soil.sand_pct, 0)} / {f(soil.silt_pct, 0)} %</td></tr>
+          <tr><td>Organic carbon</td><td>{f(soil.soc_g_kg, 1)} g/kg</td></tr>
+          <tr><td>Nitrogen</td><td>{f(soil.nitrogen_g_kg, 2)} g/kg</td></tr>
+          <tr><td>CEC</td><td>{f(soil.cec_cmol_kg, 1)} cmol/kg</td></tr>
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function Crops({ crops }) {
+  if (!crops?.length) return null;
+  return (
+    <>
+      <h3>Crop suitability</h3>
+      <ul className="crops">
+        {crops.map((c) => (
+          <li key={c.crop}>
+            <div className="crop-head">
+              <span>{c.crop}</span>
+              <span>{f(c.score, 0)} · {c.class}</span>
+            </div>
+            <div className="bar">
+              <div style={{ width: `${c.score}%`, background: COLORS[c.class] }} />
+            </div>
+            {c.limiting_factor && (
+              <small>
+                Limited by {LABELS[c.limiting_factor] ?? c.limiting_factor} ({f(c.limiting_value, 1)})
+              </small>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="muted">Starter crop thresholds, pending agronomist calibration.</div>
+    </>
+  );
+}
+
 export default function Results({ analysis }) {
   if (!analysis) return null;
   const { status, report, id } = analysis;
 
   if (status === 'pending' || status === 'running') {
-    return <div className="card">Analysis {status}... (about 30 seconds)</div>;
+    return <div className="card">Analysis {status}... (about 1 minute)</div>;
   }
   if (status === 'failed') {
     return <div className="card err">Failed: {report?.error}</div>;
@@ -30,6 +97,8 @@ export default function Results({ analysis }) {
           <tr><td>Humidity</td><td>{f(climate.humidity_mean_pct, 0)}%</td></tr>
         </tbody>
       </table>
+      <Soil soil={report.soil} error={report.soil_error} />
+      <Crops crops={report.crops} />
       <img src={imageUrl(id)} alt="NDVI and NDMI maps" />
     </div>
   );

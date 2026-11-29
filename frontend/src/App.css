@@ -29,3 +29,10 @@ ul.plots li { display: flex; justify-content: space-between; align-items: center
 ul.plots li:hover { background: #1e293b; }
 ul.plots li.active { background: #1e293b; outline: 1px solid #facc15; }
 small { color: #94a3b8; }
+
+h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; margin: 16px 0 6px; }
+ul.crops { list-style: none; padding: 0; margin: 0; }
+ul.crops li { margin-bottom: 8px; }
+.crop-head { display: flex; justify-content: space-between; text-transform: capitalize; }
+.bar { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; margin: 3px 0; }
+.bar > div { height: 100%; }

@@ -1,4 +1,4 @@
-import { imageUrl } from './api';
+import { imageUrl, reportUrl } from './api';
 
 const f = (x, d = 2) => (x == null ? '-' : Number(x).toFixed(d));
 
@@ -99,6 +99,7 @@ export default function Results({ analysis }) {
       </table>
       <Soil soil={report.soil} error={report.soil_error} />
       <Crops crops={report.crops} />
+      <a className="btn" href={reportUrl(id)}>Download PDF report</a>
       <img src={imageUrl(id)} alt="NDVI and NDMI maps" />
     </div>
   );

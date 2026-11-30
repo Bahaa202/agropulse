@@ -23,3 +23,4 @@ export const deletePlot = (id) => fetch(`/api/plots/${id}`, { method: 'DELETE' }
 export const startAnalysis = (id, body) => post(`/api/plots/${id}/analyses`, body);
 export const listAnalyses = (id) => fetch(`/api/plots/${id}/analyses`).then(j);
 export const imageUrl = (id) => `/api/analyses/${id}/image`;
+export const reportUrl = (id) => `/api/analyses/${id}/report.pdf`;

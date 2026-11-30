@@ -43,3 +43,9 @@ svg.trend { width: 100%; height: auto; display: block; }
 .legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; }
 svg.trend { width: 100%; height: auto; display: block; }
 .legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; }
+.note { background: #422006; color: #fde68a; border-radius: 6px; padding: 8px 10px; font-size: 12px; margin: 8px 0; }
+details.tx { margin-top: 4px; font-size: 12px; }
+details.tx summary { cursor: pointer; color: #4ade80; }
+.tx-item { margin: 6px 0 6px 8px; }
+ul.crops .tx ul { margin: 4px 0 0; padding-left: 16px; }
+ul.crops .tx li { margin: 2px 0; }

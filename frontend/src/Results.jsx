@@ -41,7 +41,7 @@ function Soil({ soil, error }) {
   );
 }
 
-function Crops({ crops }) {
+function Crops({ crops, treatments }) {
   if (!crops?.length) return null;
   return (
     <>
@@ -60,6 +60,17 @@ function Crops({ crops }) {
               <small>
                 Limited by {LABELS[c.limiting_factor] ?? c.limiting_factor} ({f(c.limiting_value, 1)})
               </small>
+            )}
+            {(treatments?.[c.crop] ?? []).length > 0 && (
+              <details className="tx">
+                <summary>What to do ({treatments[c.crop].length})</summary>
+                {treatments[c.crop].map((t) => (
+                  <div key={t.factor} className="tx-item">
+                    <b>{LABELS[t.factor] ?? t.factor}</b> {t.direction} · {t.severity}
+                    <ul>{t.actions.map((a) => <li key={a}>{a}</li>)}</ul>
+                  </div>
+                ))}
+              </details>
             )}
           </li>
         ))}
@@ -98,9 +109,26 @@ export default function Results({ analysis }) {
         </tbody>
       </table>
       <Soil soil={report.soil} error={report.soil_error} />
-      <Crops crops={report.crops} />
+      <Advice warnings={report.soil_warnings} fertility={report.soil_fertility} />
+      <Crops crops={report.crops} treatments={report.treatments} />
       <a className="btn" href={reportUrl(id)}>Download PDF report</a>
       <img src={imageUrl(id)} alt="NDVI and NDMI maps" />
     </div>
+  );
+}
+
+const FERT = { soc_g_kg: 'Organic carbon', nitrogen_g_kg: 'Nitrogen', cec_cmol_kg: 'CEC' };
+
+function Advice({ warnings, fertility }) {
+  if (!warnings?.length && !fertility?.length) return null;
+  return (
+    <>
+      {warnings?.map((w) => <div key={w} className="note">{w}</div>)}
+      {fertility?.map((x) => (
+        <div key={x.property} className="muted">
+          {FERT[x.property] ?? x.property} is {x.level} ({f(x.value, 2)}). {x.actions[0]}.
+        </div>
+      ))}
+    </>
   );
 }

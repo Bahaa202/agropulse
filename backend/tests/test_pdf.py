@@ -47,3 +47,15 @@ def test_pdf_with_trend():
     }
     pdf = build_report("Plot A", 10, 3, {"start": "a", "end": "b"}, REPORT, Path("/nope.png"), trend)
     assert pdf.startswith(b"%PDF") and len(pdf) > 2000
+
+
+def test_pdf_with_management_notes():
+    r = {
+        **REPORT,
+        "soil_warnings": ["Alkaline soils may be saline."],
+        "soil_fertility": [{"property": "soc_g_kg", "level": "low", "value": 9.6, "actions": ["Apply compost"]}],
+        "treatments": {"wheat": [{"factor": "ph", "direction": "high", "severity": "moderate",
+                                  "value": 7.9, "optimal": [6, 7.8], "actions": ["Apply sulfur"]}]},
+    }
+    pdf = build_report("Plot A", 10, 4, {"start": "a", "end": "b"}, r, Path("/nope.png"))
+    assert pdf.startswith(b"%PDF") and len(pdf) > 2000

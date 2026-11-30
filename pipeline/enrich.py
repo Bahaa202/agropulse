@@ -1,6 +1,7 @@
 from climatology import fetch_climatology
 from crops import rank_crops
 from soil import fetch_soil
+from treatments import crop_treatments, fertility_flags, soil_warnings
 
 
 def add_soil_and_crops(report, geom):
@@ -21,4 +22,15 @@ def add_soil_and_crops(report, geom):
         # Ranking on partial data would be misleading, so skip it.
         report["crops"] = []
         return
-    report["crops"] = rank_crops(soil, clim)
+
+    ranked = rank_crops(soil, clim)
+    report["crops"] = ranked
+    report["treatments"] = {
+        r["crop"]: crop_treatments(
+            r["crop"],
+            {**soil, "temp_mean_c": r["season_temp_mean_c"], "temp_max_mean_c": r["season_temp_max_c"]},
+        )
+        for r in ranked
+    }
+    report["soil_fertility"] = fertility_flags(soil)
+    report["soil_warnings"] = soil_warnings(soil)

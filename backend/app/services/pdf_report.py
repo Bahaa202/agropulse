@@ -238,6 +238,30 @@ def build_report(plot_name, area_ha, analysis_id, params, report, image_path, tr
             ], [60 * mm, W - 60 * mm], header=False),
         ]
 
+    fert_labels = {"soc_g_kg": "Organic carbon", "nitrogen_g_kg": "Nitrogen", "cec_cmol_kg": "CEC"}
+    notes = [Paragraph(f"<b>Note:</b> {w}", body) for w in report.get("soil_warnings") or []]
+    for x in report.get("soil_fertility") or []:
+        label = fert_labels.get(x["property"], x["property"])
+        notes.append(Paragraph(f"<b>{label} is {x['level']}</b> ({_f(x['value'], 2)}). {x['actions'][0]}.", body))
+    rows = [["Crop", "Issue", "Suggested action"]]
+    for c in crops:
+        if c["class"] not in ("High", "Moderate"):
+            continue
+        for t in (report.get("treatments") or {}).get(c["crop"], []):
+            if t["severity"] == "mild" or not t["actions"]:
+                continue
+            issue = f"{LABELS.get(t['factor'], t['factor'])} {t['direction']} ({t['severity']})"
+            rows.append([Paragraph(c["crop"].title(), cell), Paragraph(issue, cell), Paragraph(t["actions"][0], cell)])
+    if notes or len(rows) > 1:
+        s.append(Paragraph("6. Soil management notes", h2))
+        s += notes
+        if len(rows) > 1:
+            s += [
+                Spacer(1, 4),
+                _table(rows, [28 * mm, 40 * mm, W - 68 * mm]),
+                Paragraph("Actions are qualitative. Application rates must come from a laboratory soil test.", small),
+            ]
+
     s += [
         Paragraph("Data sources and limitations", h2),
         Paragraph(

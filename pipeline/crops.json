@@ -5,11 +5,11 @@
   "maize":      {"season": [4,5,6,7,8,9],     "factors": {"ph": [5.0,5.8,7.5,8.5], "clay_pct": [10,18,35,50], "sand_pct": [10,20,60,80],  "temp_mean_c": [12,18,27,34], "temp_max_mean_c": [24,28,35,40]}},
   "tomato":     {"season": [2,3,4,5,6],       "factors": {"ph": [5.0,6.0,7.5,8.2], "clay_pct": [5,12,30,45],  "sand_pct": [10,25,65,85],  "temp_mean_c": [10,18,26,32], "temp_max_mean_c": [20,24,32,38]}},
   "potato":     {"season": [11,12,1,2,3],     "factors": {"ph": [4.5,5.5,7.0,8.0], "clay_pct": [5,10,25,40],  "sand_pct": [20,35,70,90],  "temp_mean_c": [7,12,20,26],  "temp_max_mean_c": [12,16,25,32]}},
-  "date palm":  {"season": [3,4,5,6,7,8,9,10], "factors": {"ph": [6.0,7.0,8.5,9.5], "clay_pct": [2,5,25,40],   "sand_pct": [20,40,85,95],  "temp_mean_c": [15,22,35,42], "temp_max_mean_c": [28,33,45,52]}},
-  "olive":      {"season": [3,4,5,6,7,8,9,10], "factors": {"ph": [5.5,6.5,8.2,9.0], "clay_pct": [5,10,35,50],  "sand_pct": [10,25,70,90],  "temp_mean_c": [10,15,28,35], "temp_max_mean_c": [22,26,38,45]}},
+  "date palm":  {"perennial": true, "season": [3,4,5,6,7,8,9,10], "factors": {"ph": [6.0,7.0,8.5,9.5], "clay_pct": [2,5,25,40],   "sand_pct": [20,40,85,95],  "temp_mean_c": [15,22,35,42], "temp_max_mean_c": [28,33,45,52]}},
+  "olive":      {"perennial": true, "season": [3,4,5,6,7,8,9,10], "factors": {"ph": [5.5,6.5,8.2,9.0], "clay_pct": [5,10,35,50],  "sand_pct": [10,25,70,90],  "temp_mean_c": [10,15,28,35], "temp_max_mean_c": [22,26,38,45]}},
   "alfalfa":    {"season": [1,2,3,4,5,6,7,8,9,10,11,12], "factors": {"ph": [5.5,6.5,8.0,9.0], "clay_pct": [5,15,35,50],  "sand_pct": [10,20,65,85],  "temp_mean_c": [8,15,28,35],  "temp_max_mean_c": [15,22,36,42]}},
   "sugar beet": {"season": [10,11,12,1,2,3,4], "factors": {"ph": [5.5,6.5,8.2,9.0], "clay_pct": [8,15,35,50],  "sand_pct": [10,20,60,80],  "temp_mean_c": [6,12,24,30],  "temp_max_mean_c": [10,15,28,34]}},
   "peanut":     {"season": [4,5,6,7,8,9],     "factors": {"ph": [5.0,5.8,7.2,8.2], "clay_pct": [3,8,22,35],   "sand_pct": [35,50,85,95],  "temp_mean_c": [14,20,30,36], "temp_max_mean_c": [24,28,36,42]}},
-  "citrus":     {"season": [1,2,3,4,5,6,7,8,9,10,11,12], "factors": {"ph": [5.0,6.0,7.5,8.5], "clay_pct": [5,12,30,45],  "sand_pct": [15,30,70,85],  "temp_mean_c": [12,18,28,34], "temp_max_mean_c": [18,24,36,42]}},
-  "grapes":     {"season": [3,4,5,6,7,8,9],   "factors": {"ph": [5.0,6.0,8.0,8.8], "clay_pct": [5,10,35,50],  "sand_pct": [10,25,70,90],  "temp_mean_c": [10,16,26,32], "temp_max_mean_c": [20,25,36,42]}}
+  "citrus":     {"perennial": true, "season": [1,2,3,4,5,6,7,8,9,10,11,12], "factors": {"ph": [5.0,6.0,7.5,8.5], "clay_pct": [5,12,30,45],  "sand_pct": [15,30,70,85],  "temp_mean_c": [12,18,28,34], "temp_max_mean_c": [18,24,36,42]}},
+  "grapes":     {"perennial": true, "season": [3,4,5,6,7,8,9],   "factors": {"ph": [5.0,6.0,8.0,8.8], "clay_pct": [5,10,35,50],  "sand_pct": [10,25,70,90],  "temp_mean_c": [10,16,26,32], "temp_max_mean_c": [20,25,36,42]}}
 }

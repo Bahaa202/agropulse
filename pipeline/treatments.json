@@ -1,0 +1,75 @@
+{
+  "_note": "Starter rules, to be reviewed by an agronomist. Actions are qualitative on purpose: application rates must come from a laboratory soil test.",
+  "factors": {
+    "temp_high_perennial": [
+      "Climate limitation for a perennial crop, not correctable by soil treatment: choose varieties and rootstocks adapted to heat",
+      "Use shading, mulching and well-timed irrigation to reduce heat stress"
+    ],
+    "temp_low_perennial": [
+      "Climate limitation for a perennial crop, not correctable by soil treatment: choose varieties adapted to the local climate",
+      "Check frost risk and the site's chill hours before planting"
+    ],
+    "ph_high": [
+      "Apply elemental sulfur or gypsum; set the rate from a lab test and the soil's buffering capacity",
+      "Prefer acid-forming nitrogen sources such as ammonium sulfate",
+      "Add compost or other organic matter; under drip irrigation, acidifying the irrigation water may help if the source allows"
+    ],
+    "ph_low": [
+      "Apply agricultural lime (calcium carbonate); set the rate from a lab lime-requirement test",
+      "Avoid acid-forming fertilizers",
+      "Incorporate organic matter"
+    ],
+    "clay_pct_high": [
+      "Improve drainage (field or subsurface drains) to avoid waterlogging",
+      "Add gypsum and organic matter to improve soil structure",
+      "Avoid tillage when the soil is wet; consider raised beds for sensitive crops"
+    ],
+    "clay_pct_low": [
+      "Add compost or manure to raise water and nutrient holding capacity",
+      "Irrigate in smaller, more frequent doses",
+      "Split fertilizer applications to reduce leaching"
+    ],
+    "sand_pct_high": [
+      "Add compost or manure; sandy soils lose organic matter quickly, so plan repeated applications",
+      "Use drip irrigation with frequent short cycles",
+      "Split fertilizer applications and consider slow-release products to reduce leaching"
+    ],
+    "sand_pct_low": [
+      "Improve drainage and avoid waterlogging",
+      "Use raised beds",
+      "Add gypsum and organic matter to loosen the structure"
+    ],
+    "temp_high": [
+      "Not correctable by soil treatment: consider shifting the sowing date or choosing heat-tolerant varieties",
+      "Use mulching and well-timed irrigation to reduce heat stress"
+    ],
+    "temp_low": [
+      "Not correctable by soil treatment: consider a later sowing date or cold-tolerant varieties",
+      "Protected cultivation (tunnels) may help for sensitive crops"
+    ]
+  },
+  "fertility": {
+    "soc_g_kg": {
+      "low": 10, "very_low": 6,
+      "actions": [
+        "Apply compost or well-decomposed manure regularly to build organic matter",
+        "Use green-manure or cover crops where water allows, and keep crop residues in the field"
+      ]
+    },
+    "nitrogen_g_kg": {
+      "low": 1.0, "very_low": 0.5,
+      "actions": [
+        "Plan a nitrogen program split across the growing season",
+        "Include legumes (for example alfalfa or clover) in the rotation to fix nitrogen",
+        "Confirm rates with a lab soil test"
+      ]
+    },
+    "cec_cmol_kg": {
+      "low": 10, "very_low": 5,
+      "actions": [
+        "Low nutrient retention: split fertilizer applications and avoid heavy single doses",
+        "Build organic matter to raise retention"
+      ]
+    }
+  }
+}

@@ -1,13 +1,14 @@
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.models import Analysis, Plot
 from app.models.schemas import AnalysisCreate, AnalysisOut
+from app.services.pdf_report import build_report
 
 router = APIRouter(tags=["analyses"])
 
@@ -53,3 +54,22 @@ def get_image(analysis_id: int):
     if not path.exists():
         raise HTTPException(404, "Image not ready")
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/analyses/{analysis_id}/report.pdf")
+def get_report(analysis_id: int, db: Session = Depends(get_db)):
+    analysis = db.get(Analysis, analysis_id)
+    if not analysis:
+        raise HTTPException(404, "Analysis not found")
+    if analysis.status != "done" or not analysis.report:
+        raise HTTPException(409, "Analysis is not finished")
+    plot = db.get(Plot, analysis.plot_id)
+    pdf = build_report(
+        plot.name, plot.area_ha, analysis.id, analysis.params, analysis.report,
+        DATA_DIR / str(analysis.id) / "indices.png",
+    )
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="agropulse_report_{analysis.id}.pdf"'},
+    )

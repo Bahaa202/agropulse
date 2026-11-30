@@ -64,10 +64,22 @@ def get_report(analysis_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Analysis not found")
     if analysis.status != "done" or not analysis.report:
         raise HTTPException(409, "Analysis is not finished")
+    if analysis.params.get("kind") == "timeseries":
+        raise HTTPException(409, "Open the PDF from a snapshot analysis")
     plot = db.get(Plot, analysis.plot_id)
+    trend = db.scalars(
+        select(Analysis)
+        .where(
+            Analysis.plot_id == analysis.plot_id,
+            Analysis.status == "done",
+            Analysis.params["kind"].astext == "timeseries",
+        )
+        .order_by(Analysis.id.desc())
+    ).first()
     pdf = build_report(
         plot.name, plot.area_ha, analysis.id, analysis.params, analysis.report,
         DATA_DIR / str(analysis.id) / "indices.png",
+        trend.report if trend else None,
     )
     return Response(
         pdf,

@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 
+from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -90,7 +91,43 @@ def _footer(canvas, doc):
     canvas.restoreState()
 
 
-def build_report(plot_name, area_ha, analysis_id, params, report, image_path):
+def _trend_drawing(trend, width):
+    pts, gaps = trend["points"], trend.get("gaps", [])
+    months = sorted([p["month"] for p in pts] + [g["month"] for g in gaps])
+    H, L, R, T, B = 150, 30, 8, 8, 22
+    y0, y1 = -0.3, 0.9
+    d = Drawing(width, H)
+
+    def px(m):
+        frac = months.index(m) / (len(months) - 1) if len(months) > 1 else 0.5
+        return L + frac * (width - L - R)
+
+    def py(v):
+        return B + (v - y0) / (y1 - y0) * (H - T - B)
+
+    for g in (0, 0.3, 0.6, 0.9):
+        c = colors.HexColor("#94a3b8" if g == 0 else "#e2e8f0")
+        d.add(Line(L, py(g), width - R, py(g), strokeColor=c, strokeWidth=0.5))
+        d.add(String(L - 4, py(g) - 3, str(g), fontSize=7, textAnchor="end", fillColor=GREY))
+    step = max(1, -(-len(months) // 6))
+    for i, m in enumerate(months):
+        if i % step == 0:
+            d.add(String(px(m), 6, m[2:], fontSize=7, textAnchor="middle", fillColor=GREY))
+    for key, color in (("ndvi", "#16a34a"), ("ndmi", "#0284c7")):
+        col = colors.HexColor(color)
+        flat = []
+        for p in pts:
+            flat += [px(p["month"]), py(p[key])]
+        if len(flat) >= 4:
+            d.add(PolyLine(flat, strokeColor=col, strokeWidth=1.5))
+        for p in pts:
+            d.add(Circle(px(p["month"]), py(p[key]), 2, fillColor=col, strokeColor=None))
+    for g in gaps:
+        d.add(Circle(px(g["month"]), B, 2.5, fillColor=GREY, strokeColor=None))
+    return d
+
+
+def build_report(plot_name, area_ha, analysis_id, params, report, image_path, trend=None):
     buf = BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
@@ -176,6 +213,29 @@ def build_report(plot_name, area_ha, analysis_id, params, report, image_path):
             Paragraph("4. Crop suitability", h2),
             _table(rows, [38 * mm, 18 * mm, 30 * mm, 28 * mm, W - 114 * mm]),
             Paragraph("Temperatures are evaluated over each crop's growing season using 2015-2024 monthly climatology.", small),
+        ]
+
+    if trend and trend.get("points"):
+        sm = trend["summary"]
+        total = sm["months_with_data"] + len(trend.get("gaps", []))
+        stress = ", ".join(sm["ndmi_stress_months"]) or "none"
+        s += [
+            Paragraph("5. Vegetation and moisture trend", h2),
+            _trend_drawing(trend, W),
+            Paragraph(
+                '<font color="#16a34a"><b>NDVI</b></font> (vegetation) and '
+                '<font color="#0284c7"><b>NDMI</b></font> (moisture): best cloud-free scene per month. '
+                'Grey dots mark months without a usable scene.',
+                small,
+            ),
+            Spacer(1, 4),
+            _table([
+                ["Months with data", f"{sm['months_with_data']} of {total}"],
+                ["NDVI mean", _f(sm["ndvi_mean"], 2)],
+                ["NDVI peak / low", f"{sm['ndvi_peak']['month']} ({_f(sm['ndvi_peak']['value'], 2)}) / "
+                                    f"{sm['ndvi_low']['month']} ({_f(sm['ndvi_low']['value'], 2)})"],
+                ["Months with water stress (NDMI < 0)", stress],
+            ], [60 * mm, W - 60 * mm], header=False),
         ]
 
     s += [

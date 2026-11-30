@@ -29,3 +29,21 @@ def test_pdf_is_generated():
 def test_pdf_without_soil():
     r = {**REPORT, "soil": None, "crops": []}
     assert build_report("Plot A", 10, 2, {"start": "a", "end": "b"}, r, Path("/nope.png")).startswith(b"%PDF")
+
+
+def test_pdf_with_trend():
+    trend = {
+        "points": [
+            {"month": "2026-01", "date": "2026-01-10", "ndvi": 0.30, "ndmi": 0.10},
+            {"month": "2026-03", "date": "2026-03-10", "ndvi": 0.50, "ndmi": -0.10},
+        ],
+        "gaps": [{"month": "2026-02", "reason": "cloudy"}],
+        "summary": {
+            "months_with_data": 2, "ndvi_mean": 0.4,
+            "ndvi_peak": {"month": "2026-03", "value": 0.5},
+            "ndvi_low": {"month": "2026-01", "value": 0.3},
+            "ndmi_stress_months": ["2026-03"],
+        },
+    }
+    pdf = build_report("Plot A", 10, 3, {"start": "a", "end": "b"}, REPORT, Path("/nope.png"), trend)
+    assert pdf.startswith(b"%PDF") and len(pdf) > 2000

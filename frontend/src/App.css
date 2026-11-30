@@ -41,3 +41,5 @@ a.btn { display: block; text-align: center; margin: 12px 0; background: #16a34a;
 
 svg.trend { width: 100%; height: auto; display: block; }
 .legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; }
+svg.trend { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; }

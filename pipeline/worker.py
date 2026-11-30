@@ -8,6 +8,7 @@ import psycopg2
 from psycopg2.extras import Json
 
 from analyze import run_analysis
+from timeseries import run_timeseries
 
 DSN = os.environ["DATABASE_URL"]
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data/analyses"))
@@ -28,7 +29,8 @@ def process(conn, analysis_id, plot_id, params):
         cur.execute("SELECT ST_AsGeoJSON(geom) FROM plots WHERE id = %s", (plot_id,))
         geom = json.loads(cur.fetchone()[0])
     try:
-        report = run_analysis(
+        fn = run_timeseries if params.get("kind") == "timeseries" else run_analysis
+        report = fn(
             geom,
             params["start"],
             params["end"],

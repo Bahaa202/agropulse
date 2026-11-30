@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -27,13 +28,15 @@ class AnalysisCreate(BaseModel):
     start: date
     end: date
     max_cloud: float = Field(default=20, ge=0, le=100)
+    kind: Literal["snapshot", "timeseries"] = "snapshot"
 
     @model_validator(mode="after")
     def check_range(self):
         if self.end <= self.start:
             raise ValueError("end must be after start")
-        if (self.end - self.start).days > 365:
-            raise ValueError("date range must be 365 days or less")
+        limit = 1100 if self.kind == "timeseries" else 365
+        if (self.end - self.start).days > limit:
+            raise ValueError(f"date range must be {limit} days or less")
         return self
 
 

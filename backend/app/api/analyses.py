@@ -26,6 +26,7 @@ def create_analysis(plot_id: int, body: AnalysisCreate, db: Session = Depends(ge
             "start": body.start.isoformat(),
             "end": body.end.isoformat(),
             "max_cloud": body.max_cloud,
+            "kind": body.kind,
         },
     )
     db.add(analysis)

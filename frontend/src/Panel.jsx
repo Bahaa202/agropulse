@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Results from './Results';
+import Trend from './Trend';
 
 const iso = (d) => d.toISOString().slice(0, 10);
 
@@ -11,6 +12,16 @@ export default function Panel({
   const [start, setStart] = useState(iso(new Date(Date.now() - 90 * 864e5)));
   const [end, setEnd] = useState(iso(new Date()));
   const selected = plots.find((p) => p.id === selectedId);
+  const kindOf = (a) => a.params?.kind ?? 'snapshot';
+  const snapshot = analyses.find((a) => kindOf(a) === 'snapshot');
+  const trend = analyses.find((a) => kindOf(a) === 'timeseries');
+  const runTrend = () =>
+    onRun({
+      start: iso(new Date(Date.now() - 364 * 864e5)),
+      end: iso(new Date()),
+      kind: 'timeseries',
+      max_cloud: 40,
+    });
 
   return (
     <aside className="panel">
@@ -48,8 +59,11 @@ export default function Panel({
             <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
           <button onClick={() => onRun({ start, end })}>Run analysis</button>
-          <Results analysis={analyses[0]} />
-          {analyses.length > 1 && <div className="muted">{analyses.length} analyses in history</div>}
+          <Results analysis={snapshot} />
+          <h2>Monthly monitoring</h2>
+          <button onClick={runTrend}>Run 12-month trend</button>
+          <Trend analysis={trend} />
+          
         </>
       )}
     </aside>

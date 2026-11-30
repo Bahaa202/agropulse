@@ -38,3 +38,6 @@ ul.crops li { margin-bottom: 8px; }
 .bar > div { height: 100%; }
 
 a.btn { display: block; text-align: center; margin: 12px 0; background: #16a34a; color: #fff; text-decoration: none; border-radius: 6px; padding: 8px 12px; }
+
+svg.trend { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 14px; font-size: 12px; margin: 4px 0 8px; }

@@ -4,6 +4,7 @@ import {
   MapPin, Satellite, History, Trash2, Printer, FileText,
 } from 'lucide-react';
 import { askAiAdvisor } from '../data/api';
+import { parseCoordinatesInput } from '../utils/coordinates';
 
 const STORAGE_KEY = 'madar_ai_field_records_v1';
 
@@ -133,7 +134,7 @@ const renderFormatted = (text) =>
       return <span key={idx}>{part}</span>;
     });
 
-export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role }) {
+export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role, onJumpToCoords }) {
   const ar = locale === 'ar';
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('record'); // record | chat | history
@@ -229,8 +230,17 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
     if (!clean || analyzing) return;
     setAnalyzing(true);
     if (recording) toggleRecording();
-    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${clean}`, farm, telemetry, labReports, locale);
-    const rep = buildStructuredReport({ note: clean, segment, farm, telemetry, labReports, aiResponse, ar });
+    let activeFarm = farm;
+    const detected = parseCoordinatesInput(clean);
+    if (detected && onJumpToCoords) {
+      onJumpToCoords({
+        ...detected,
+        name: ar ? `أرض (${detected.center_lat.toFixed(3)}, ${detected.center_lng.toFixed(3)})` : `Plot (${detected.center_lat.toFixed(3)}, ${detected.center_lng.toFixed(3)})`,
+      });
+      activeFarm = { ...farm, center_lat: detected.center_lat, center_lng: detected.center_lng, area_feddans: detected.area_feddans };
+    }
+    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${clean}`, activeFarm, telemetry, labReports, locale);
+    const rep = buildStructuredReport({ note: clean, segment, farm: activeFarm, telemetry, labReports, aiResponse, ar });
     setActiveReport(rep);
     setRecords((prev) => [rep, ...prev]);
     setAnalyzing(false);

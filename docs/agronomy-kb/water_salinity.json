@@ -1,0 +1,96 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "note": "FAO-29 / Egyptian desert well water quality standards. Always verify EC/TDS/SAR/Boron with an accredited laboratory (e.g., SWERI / NRC)."
+  },
+  "classes": [
+    { "id": "excellent", "max_ec": 0.75, "max_tds_ppm": 480, "label_ar": "ممتازة (عذبة)", "label_en": "Excellent (Fresh)", "color": "#16a34a" },
+    { "id": "good", "max_ec": 1.5, "max_tds_ppm": 960, "label_ar": "جيدة لمعظم المحاصيل", "label_en": "Good for most crops", "color": "#22c55e" },
+    { "id": "moderate", "max_ec": 3.0, "max_tds_ppm": 1920, "label_ar": "متوسطة الملوحة (حذر مع الحساسة)", "label_en": "Moderately saline", "color": "#eab308" },
+    { "id": "high", "max_ec": 5.0, "max_tds_ppm": 3200, "label_ar": "مرتفعة الملوحة (تحتاج محاصيل متحملة ومعالجة)", "label_en": "High salinity", "color": "#f97316" },
+    { "id": "severe", "max_ec": 99, "max_tds_ppm": 99999, "label_ar": "شديدة الملوحة (غير مناسبة دون تحلية/خلط)", "label_en": "Severe salinity", "color": "#ef4444" }
+  ],
+  "thresholds": {
+    "ph_optimal_min": 6.2,
+    "ph_optimal_max": 7.6,
+    "ph_high_alert": 7.8,
+    "sodium_meq_l_alert": 6.0,
+    "chloride_meq_l_alert": 5.0,
+    "bicarbonate_meq_l_alert": 3.0,
+    "boron_ppm_alert": 0.7,
+    "sar_alert": 9.0
+  },
+  "treatments": [
+    {
+      "trigger": "high_ec_ratio",
+      "title_ar": "إدارة ملوحة المياه ومعامل الغسيل (Leaching Fraction)",
+      "title_en": "Salinity Management & Leaching Fraction",
+      "actions_ar": [
+        "تطبيق معامل غسيل 15%–25% إضافي فوق احتياج الري لطرد الأملاح أسفل منطقة الجذور.",
+        "إضافة أحماض الهيوميك والفولفيك (1–1.5 كجم/فدان شهرياً) لرفع كفاءة امتصاص الجذور وتخفيف الإجهاد الأسموزي.",
+        "تقسيم الري لنبضات قصيرة متقاربة لمنع تركّز الأملاح حول النقاطات.",
+        "دراسة وحدة خلط مياه أو تحلية جزئية (RO) عند زراعة محاصيل حساسة مثل الفول السوداني أو الموالح."
+      ],
+      "actions_en": [
+        "Apply a 15%–25% leaching fraction above crop ETc to flush salts below the root zone.",
+        "Inject humic/fulvic acids (1–1.5 kg/feddan monthly) to buffer osmotic root stress.",
+        "Switch to short, frequent drip pulses to prevent salt rings around emitters.",
+        "Evaluate blending or partial RO desalination for sensitive crops (peanut, citrus, potato)."
+      ]
+    },
+    {
+      "trigger": "high_ph_bicarbonate",
+      "title_ar": "معالجة قلوية المياه والبيكربونات ومنع انسداد النقاطات",
+      "title_en": "Water pH & Bicarbonate Acidification",
+      "actions_ar": [
+        "حقن حمض النيتريك أو حمض الفوسفوريك بجرعة معايرة معملياً لخفض الـ pH إلى نطاق 6.2–6.8.",
+        "الاعتماد على أسمدة ذات تأثير حامضي (سلفات النشادر، يوريا فوسفات) وتجنب الأسمدة القلوية.",
+        "تنظيف شبكات التنقيط دورياً لمنع ترسب كربونات الكالسيوم داخل النقاطات."
+      ],
+      "actions_en": [
+        "Inject metered nitric or phosphoric acid (lab-titrated) to bring irrigation water pH to 6.2–6.8.",
+        "Favor acid-forming fertilizers (ammonium sulfate, urea phosphate) over alkaline blends.",
+        "Flush drip laterals periodically to prevent calcium carbonate scaling."
+      ]
+    },
+    {
+      "trigger": "high_sodium_sar",
+      "title_ar": "معالجة الصوديوم المرتفع وتحسين النفاذية (SAR)",
+      "title_en": "Sodium / SAR Conditioning",
+      "actions_ar": [
+        "تطبيق الجبس الزراعي (كبريتات الكالسيوم) لتحل أيونات الكالسيوم محل الصوديوم على حبيبات التربة.",
+        "إضافة الكومبوست المتحلل مع الكبريت الزراعي لتحسين الصرف والتهوية."
+      ],
+      "actions_en": [
+        "Apply agricultural gypsum (CaSO4) so calcium displaces sodium on soil exchange sites.",
+        "Incorporate decomposed compost with elemental sulfur to restore drainage and structure."
+      ]
+    },
+    {
+      "trigger": "high_chloride_boron",
+      "title_ar": "مواجهة سمّية الكلوريد والبورون",
+      "title_en": "Chloride & Boron Toxicity Mitigation",
+      "actions_ar": [
+        "تجنب كلوريد البوتاسيوم تماماً واستبداله بسلفات البوتاسيوم أو نترات البوتاسيوم.",
+        "مراجعة ملاءمة المحصول قبل التوسع؛ الزيتون والنخيل والشعير أكثر تحملاً من الموالح والعنب."
+      ],
+      "actions_en": [
+        "Strictly avoid potassium chloride (MOP); use potassium sulfate (SOP) or potassium nitrate.",
+        "Shift expansion toward tolerant crops (olive, date palm, barley) over sensitive citrus or grapes."
+      ]
+    },
+    {
+      "trigger": "unanalyzed_well",
+      "title_ar": "تحليل البئر إلزامي قبل الاستثمار",
+      "title_en": "Mandatory Well Lab Test",
+      "actions_ar": [
+        "اسحب عينة مياه في عبوة نظيفة بعد تشغيل البئر لمدة 30 دقيقة وأرسلها للمعمل لتحليل EC وpH وTDS والصوديوم والكلوريد والبيكربونات والبورون.",
+        "لا تضع جدول تسميد أو تختَر محصولاً حساساً قبل إدخال القيم الحقيقية هنا لترقية التوصية من 'تقدير ستالايت' إلى 'معايرة معملية'."
+      ],
+      "actions_en": [
+        "Collect a well sample after 30 minutes of pumping for lab testing of EC, pH, TDS, Na, Cl, HCO3, and Boron.",
+        "Do not lock sensitive crops or fertilizer rates before entering real lab values to upgrade confidence to 'Lab-Calibrated'."
+      ]
+    }
+  ]
+}

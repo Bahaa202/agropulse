@@ -13,6 +13,7 @@ export const TEXT = {
     demoMode: 'عرض تفاعلي / كاش',
     tabs: {
       atlas: 'الخريطة 3D/2D',
+      risks: 'الإنذار والمخاطر',
       analytics: 'تحليل الأرض والتربة',
       crops: 'المحاصيل والتسميد',
       water: 'المياه والحشائش',
@@ -53,6 +54,7 @@ export const TEXT = {
     demoMode: 'Interactive Demo / Cached',
     tabs: {
       atlas: '3D/2D Atlas',
+      risks: 'Early Warning',
       analytics: 'Soil & Analytics',
       crops: 'Crops & NPK',
       water: 'Water & Weeds',

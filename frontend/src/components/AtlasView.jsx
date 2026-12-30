@@ -46,6 +46,8 @@ export default function AtlasView({
   const [coordText, setCoordText] = useState('');
   const [coordError, setCoordError] = useState('');
   const [cameraCommand, setCameraCommand] = useState(null);
+  const [jumpSeq, setJumpSeq] = useState(0);
+  const [mapZoom, setMapZoom] = useState(1.85);
 
   const zones = telemetry?.soil_zones || [];
   const activeZone = zones.find((z) => z.code === selectedZone) || zones[0];
@@ -65,6 +67,7 @@ export default function AtlasView({
       ...parsed,
       name: ar ? `أرض (${parsed.center_lat.toFixed(3)}, ${parsed.center_lng.toFixed(3)})` : `Plot (${parsed.center_lat.toFixed(3)}, ${parsed.center_lng.toFixed(3)})`,
     });
+    setJumpSeq((s) => s + 1);
     setCoordText('');
   };
 
@@ -76,7 +79,10 @@ export default function AtlasView({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const parsed = parseCoordinatesInput(`${pos.coords.latitude}, ${pos.coords.longitude}`);
-        if (parsed) onJumpToParcel({ ...parsed, name: ar ? 'موقعي الحالي (GPS)' : 'My GPS Location' });
+        if (parsed) {
+          onJumpToParcel({ ...parsed, name: ar ? 'موقعي الحالي (GPS)' : 'My GPS Location' });
+          setJumpSeq((s) => s + 1);
+        }
       },
       () => setCoordError(ar ? 'تعذّر قراءة موقع GPS.' : 'Could not fetch GPS position.'),
     );
@@ -145,7 +151,10 @@ export default function AtlasView({
           {QUICK_LOCATIONS.map((loc) => (
             <button
               key={loc.id}
-              onClick={() => onJumpToParcel({ lat: loc.lat, lng: loc.lng, center_lat: loc.lat, center_lng: loc.lng, area_feddans: loc.feddans, id: loc.id, name: loc.label_en, name_ar: loc.label_ar, isPreset: true })}
+              onClick={() => {
+                onJumpToParcel({ lat: loc.lat, lng: loc.lng, center_lat: loc.lat, center_lng: loc.lng, area_feddans: loc.feddans, id: loc.id, name: loc.label_en, name_ar: loc.label_ar, isPreset: true });
+                setJumpSeq((s) => s + 1);
+              }}
               className="bg-madar-navy/80 hover:bg-madar-card border border-madar-border text-sky-200 px-2.5 py-1 rounded-full transition"
             >
               {ar ? loc.label_ar : loc.label_en}
@@ -168,7 +177,25 @@ export default function AtlasView({
               onAddPoint={onAddPoint}
               viewMode={viewMode}
               cameraCommand={cameraCommand}
+              jumpSeq={jumpSeq}
+              onZoomStateChange={setMapZoom}
             />
+
+            {/* Floating Dive-to-Parcel CTA when viewing Earth from Space */}
+            {mapZoom < 6 && !drawing && (
+              <div className="absolute top-4 start-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10 pointer-events-none">
+                <div className="bg-madar-navy/85 backdrop-blur border border-sky-400/40 text-sky-100 text-[11px] font-semibold px-3.5 py-1 rounded-full shadow-orbit-glow">
+                  {ar ? '🌍 الكرة الأرضية ثلاثية الأبعاد — مدار الفضاء' : '🌍 3D Spherical Earth — Orbital Space View'}
+                </div>
+                <button
+                  onClick={() => setCameraCommand({ type: 'parcel', ts: Date.now() })}
+                  className="pointer-events-auto madar-active-pill hover:scale-105 transition text-white text-xs font-bold px-5 py-2 rounded-full shadow-madar-glow flex items-center gap-1.5"
+                >
+                  <Navigation size={14} />
+                  {ar ? `انزل إلى حدود الأرض (${farm?.name_ar})` : `Dive to Parcel (${farm?.name})`}
+                </button>
+              </div>
+            )}
 
             {drawing && (
               <div className="absolute top-3 start-1/2 -translate-x-1/2 bg-sky-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">

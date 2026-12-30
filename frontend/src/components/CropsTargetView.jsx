@@ -118,6 +118,26 @@ export default function CropsTargetView({ locale, t, farm, onGoMarket }) {
             >
               <ShoppingBag size={16} />{t.orderBundle}
             </button>
+
+            {/* Smart Crop Rotation, Water Balance & Year-1 Savings */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-800 text-xs">
+              <div className="bg-slate-800/50 border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-emerald-300">{ar ? '🔄 الدورة الزراعية الذكية (كسر الحشائش + تثبيت أزوت)' : 'Smart Crop Rotation'}</div>
+                <p className="text-[11px] text-slate-300">
+                  {ar
+                    ? 'الموسم 1: شعير/برسيم مصري (كسر دورة الزمير البري + تثبيت +25 كجم أزوت/فدان) ← الموسم 2: زيتون/جوجوبا في القطاعات ب ود ← الموسم 3: بقوليات/سمسم في الفراغات.'
+                    : 'Season 1: Barley/Berseem (+25 kg N/fed credit, breaks wild oat) → Season 2: Olive/Jojoba on stressed Zones B & D → Season 3: Sesame/Legume intercrop.'}
+                </p>
+              </div>
+              <div className="bg-slate-800/50 border border-amber-500/30 rounded-xl p-3 space-y-1.5">
+                <div className="font-bold text-amber-300">{ar ? '💰 وفر السنة الأولى وميزان المياه' : 'Year-1 Savings & Water Balance'}</div>
+                <p className="text-[11px] text-slate-300">
+                  {ar
+                    ? `استبدال التسميد العشوائي بخطة مدار للقطاعات يوفّر تقريباً ${Math.round((farm?.area_feddans || 26) * 2400).toLocaleString()}–${Math.round((farm?.area_feddans || 26) * 3800).toLocaleString()} ج.م/سنة (25%–40% خفض هدر أسمدة ومياه).`
+                    : `Zone-targeted conditioning saves est. ${Math.round((farm?.area_feddans || 26) * 2400).toLocaleString()}–${Math.round((farm?.area_feddans || 26) * 3800).toLocaleString()} EGP/yr (25–40% input savings).`}
+                </p>
+              </div>
+            </div>
           </>
         )}
       </section>

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  Map, BarChart3, Sprout, Droplets, FileText, Bot, ShoppingBag, Building2,
+  Map, ShieldAlert, BarChart3, Sprout, Droplets, FileText, Bot, ShoppingBag, Building2,
   Globe, Award, Rocket,
 } from 'lucide-react';
 import { TEXT } from './i18n';
 import { fetchSinaiDemo, fetchTelemetry, probeBackend } from './data/api';
 import { buildParcelFromPoint } from './utils/coordinates';
 import AtlasView from './components/AtlasView';
+import RisksView from './components/RisksView';
 import AnalyticsView from './components/AnalyticsView';
 import CropsTargetView from './components/CropsTargetView';
 import WaterWeedsView from './components/WaterWeedsView';
@@ -19,6 +20,7 @@ import FloatingMadarAssistant from './components/FloatingMadarAssistant';
 
 const NAV = [
   { id: 'atlas', Icon: Map },
+  { id: 'risks', Icon: ShieldAlert },
   { id: 'analytics', Icon: BarChart3 },
   { id: 'crops', Icon: Sprout },
   { id: 'water', Icon: Droplets },
@@ -226,6 +228,7 @@ export default function App() {
             onAddPoint={(pt) => setDraftPts((p) => [...p, pt])}
           />
         )}
+        {farm && tab === 'risks' && <RisksView locale={locale} farm={farm} telemetry={telemetry} />}
         {farm && tab === 'analytics' && <AnalyticsView locale={locale} farm={farm} telemetry={telemetry} />}
         {farm && tab === 'crops' && <CropsTargetView locale={locale} t={t} farm={farm} onGoMarket={() => setTab('market')} />}
         {farm && tab === 'water' && (

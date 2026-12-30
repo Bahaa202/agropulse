@@ -1,0 +1,168 @@
+# GeoAgri Pro (Madar) — Lean Microservices Stack
+# Compatible with Docker Compose v2 and rootless Podman (`podman compose -f infra/docker-compose.yml up --build`)
+# Total memory ceiling ~1.85 GB for smooth operation on a 16 GB dev laptop.
+
+name: geoagri-pro-madar
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-madar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-madar_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-madar}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro,Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-madar} -d ${POSTGRES_DB:-madar}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 384m
+    networks: [madar-net]
+
+  redis:
+    image: docker.io/library/redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 128m
+    networks: [madar-net]
+
+  auth-farm-service:
+    build:
+      context: ../services/auth-farm-service
+    restart: unless-stopped
+    environment:
+      PORT: "4001"
+      DATABASE_URL: ${DATABASE_URL:-postgresql://madar:madar_dev_pw@postgres:5432/madar}
+      JWT_SECRET: ${JWT_SECRET:-dev_jwt_secret_change_in_production_32chars}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 192m
+    networks: [madar-net]
+
+  geospatial-service:
+    build:
+      context: ../services/geospatial-service
+    restart: unless-stopped
+    environment:
+      PORT: "5001"
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      TELEMETRY_MODE: ${TELEMETRY_MODE:-auto}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-3600}
+      STALE_CACHE_TTL_SECONDS: ${STALE_CACHE_TTL_SECONDS:-86400}
+      SENTINEL_STAC_URL: ${SENTINEL_STAC_URL:-https://planetarycomputer.microsoft.com/api/stac/v1}
+      OPEN_METEO_URL: ${OPEN_METEO_URL:-https://api.open-meteo.com/v1/forecast}
+      NASA_POWER_URL: ${NASA_POWER_URL:-https://power.larc.nasa.gov/api/temporal/daily/point}
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 384m
+    networks: [madar-net]
+
+  ai-agronomy-service:
+    build:
+      context: ..
+      dockerfile: services/ai-agronomy-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "5002"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AGRONOMY_KB_DIR: /app/agronomy-kb
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 256m
+    networks: [madar-net]
+
+  marketplace-service:
+    build:
+      context: ../services/marketplace-service
+    restart: unless-stopped
+    environment:
+      PORT: "4002"
+      DATABASE_URL: ${DATABASE_URL:-postgresql://madar:madar_dev_pw@postgres:5432/madar}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 192m
+    networks: [madar-net]
+
+  api-gateway:
+    build:
+      context: ../services/api-gateway
+    restart: unless-stopped
+    environment:
+      PORT: "4000"
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      JWT_SECRET: ${JWT_SECRET:-dev_jwt_secret_change_in_production_32chars}
+      AUTH_FARM_URL: http://auth-farm-service:4001
+      GEOSPATIAL_URL: http://geospatial-service:5001
+      AI_AGRONOMY_URL: http://ai-agronomy-service:5002
+      MARKETPLACE_URL: http://marketplace-service:4002
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-180}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+    ports:
+      - "4000:4000"
+    depends_on:
+      - auth-farm-service
+      - geospatial-service
+      - ai-agronomy-service
+      - marketplace-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 192m
+    networks: [madar-net]
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_API_BASE: /api
+        VITE_STATIC_DEMO: "false"
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api-gateway
+    mem_limit: 128m
+    networks: [madar-net]
+
+volumes:
+  pgdata:
+
+networks:
+  madar-net:
+    driver: bridge

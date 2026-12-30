@@ -1,0 +1,24 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "note": "Commercial Egyptian fertilizer equivalents and soil-conditioning ratios for desert reclamation (calcareous & sandy soils)."
+  },
+  "fertilizers": [
+    { "id": "ammonium_nitrate", "name_ar": "نترات النشادر 33.5%", "name_en": "Ammonium Nitrate 33.5%", "nutrient": "N", "concentration": 0.335, "acid_forming": false, "unit": "kg" },
+    { "id": "ammonium_sulfate", "name_ar": "سلفات النشادر 20.6% (حامضي للقلوية)", "name_en": "Ammonium Sulfate 20.6%", "nutrient": "N", "concentration": 0.206, "acid_forming": true, "unit": "kg" },
+    { "id": "phosphoric_acid", "name_ar": "حمض الفوسفوريك 85% (تسميد + خفض pH)", "name_en": "Phosphoric Acid 85% (52% P2O5)", "nutrient": "P2O5", "concentration": 0.52, "acid_forming": true, "unit": "L" },
+    { "id": "potassium_sulfate", "name_ar": "سلفات البوتاسيوم 50% (خالي من الكلوريد)", "name_en": "Potassium Sulfate (SOP) 50%", "nutrient": "K2O", "concentration": 0.50, "acid_forming": true, "unit": "kg" },
+    { "id": "gypsum", "name_ar": "جبس زراعي (كبريتات الكالسيوم)", "name_en": "Agricultural Gypsum", "nutrient": "Ca_S", "concentration": 0.90, "acid_forming": false, "unit": "ton" },
+    { "id": "sulfur", "name_ar": "كبريت زراعي ميكروني", "name_en": "Elemental Sulfur", "nutrient": "S", "concentration": 0.98, "acid_forming": true, "unit": "kg" },
+    { "id": "compost", "name_ar": "كومبوست نباتي متحلل (معامل حرارياً)", "name_en": "Heat-Treated Compost", "nutrient": "OM", "concentration": 0.35, "acid_forming": false, "unit": "m3" },
+    { "id": "humic", "name_ar": "هيوميك + فولفيك أسيد قابل للذوبان", "name_en": "Soluble Humic/Fulvic Acid", "nutrient": "Humic", "concentration": 0.85, "acid_forming": true, "unit": "kg" },
+    { "id": "chelated_iron", "name_ar": "حديد مخلّب Fe-EDDHA (6% للأراضي القلوية)", "name_en": "Chelated Iron Fe-EDDHA 6%", "nutrient": "Fe", "concentration": 0.06, "acid_forming": false, "unit": "kg" },
+    { "id": "chelated_zinc", "name_ar": "زنك مخلّب EDTA 14%", "name_en": "Chelated Zinc EDTA 14%", "nutrient": "Zn", "concentration": 0.14, "acid_forming": false, "unit": "kg" }
+  ],
+  "amendment_rules": {
+    "alkaline_ph_above_7_8": { "sulfur_kg_feddan": 150, "gypsum_ton_feddan": 1.2, "note_ar": "لتخفيض القلوية وتحرير الفوسفور والحديد في التربة الجيرية" },
+    "high_sand_above_75": { "compost_m3_feddan": 15, "humic_kg_feddan": 6, "split_factor": 1.2, "note_ar": "لرفع الاحتفاظ بالماء ومنع غسل الأزوت والبوتاسيوم" },
+    "low_organic_matter": { "compost_m3_feddan": 12, "note_ar": "لرفع الكربون العضوي CEC وتنشيط ميكروبات الجذور" },
+    "calcareous_iron_lock": { "fe_eddha_kg_feddan": 2.0, "zn_edta_kg_feddan": 1.2, "note_ar": "Fe-EDDHA هو الصورة الوحيدة المستقرة عند pH > 7.5" }
+  }
+}

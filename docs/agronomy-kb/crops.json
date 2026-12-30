@@ -1,0 +1,373 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "region": "Egypt (Sinai, New Delta, Nubariya, Toshka, Wadi El Natrun)",
+    "source_note": "Agronomic starter thresholds compiled from AgroPulse AI + FAO-56 + ARC Egypt guidelines. Calibrate application rates with lab soil/water tests.",
+    "feddan_m2": 4200.83
+  },
+  "crops": [
+    {
+      "id": "olive",
+      "name_en": "Olive (Picual / Manzanillo)",
+      "name_ar": "زيتون (بيكوال / منزانيلو)",
+      "category": "perennial_tree",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+      "factors": {
+        "ph": [5.5, 6.5, 8.2, 9.0],
+        "clay_pct": [5, 10, 35, 50],
+        "sand_pct": [10, 25, 75, 92],
+        "temp_mean_c": [10, 15, 28, 36],
+        "temp_max_mean_c": [22, 26, 38, 45]
+      },
+      "water": { "max_ec_ds_m": 4.5, "opt_ec_ds_m": 2.0, "kc_mid": 0.65, "season_m3_feddan": 2600, "drought_tolerance": "high" },
+      "npk_kg_feddan": { "N": 65, "P2O5": 28, "K2O": 75, "MgO": 12, "B": 0.6, "Zn": 1.2, "Fe": 1.8 },
+      "notes_ar": "مثالي لاستصلاح سيناء ومقاوم للملوحة والجفاف، لكنه حساس لتغدق الجذور وارتفاع الجير النشط دون تسميد عضوي وكبريت.",
+      "notes_en": "Ideal for Sinai reclamation with strong salinity and drought tolerance, though sensitive to waterlogging and active lime without organic matter and sulfur."
+    },
+    {
+      "id": "date_palm",
+      "name_en": "Date Palm (Barhi / Medjool)",
+      "name_ar": "نخيل بلح (برحي / مجدول)",
+      "category": "perennial_tree",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+      "factors": {
+        "ph": [6.0, 7.0, 8.5, 9.5],
+        "clay_pct": [2, 5, 25, 40],
+        "sand_pct": [20, 40, 85, 96],
+        "temp_mean_c": [15, 22, 35, 42],
+        "temp_max_mean_c": [28, 33, 45, 52]
+      },
+      "water": { "max_ec_ds_m": 6.0, "opt_ec_ds_m": 3.0, "kc_mid": 0.90, "season_m3_feddan": 4800, "drought_tolerance": "very_high" },
+      "npk_kg_feddan": { "N": 85, "P2O5": 35, "K2O": 110, "MgO": 18, "B": 0.8, "Zn": 1.5, "Fe": 2.0 },
+      "notes_ar": "الأكثر تحملاً للملوحة والحرارة في الأراضي الصحراوية الجديدة؛ يتطلب بوتاسيوم عالٍ وتسميداً عضوياً شتوياً.",
+      "notes_en": "Highest salinity and heat tolerance for new desert lands; requires high potassium and winter organic compost."
+    },
+    {
+      "id": "peanut",
+      "name_en": "Peanut (Groundnut)",
+      "name_ar": "فول سوداني",
+      "category": "summer_legume",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [4, 5, 6, 7, 8, 9],
+      "nitrogen_credit_kg_feddan": 18,
+      "factors": {
+        "ph": [5.0, 5.8, 7.3, 8.2],
+        "clay_pct": [3, 8, 22, 35],
+        "sand_pct": [35, 55, 88, 96],
+        "temp_mean_c": [14, 20, 30, 36],
+        "temp_max_mean_c": [24, 28, 36, 42]
+      },
+      "water": { "max_ec_ds_m": 2.2, "opt_ec_ds_m": 1.2, "kc_mid": 1.15, "season_m3_feddan": 3100, "drought_tolerance": "moderate" },
+      "npk_kg_feddan": { "N": 22, "P2O5": 42, "K2O": 48, "Ca": 65, "S": 25, "Fe": 2.5, "Zn": 1.0 },
+      "notes_ar": "حساس جداً لملوحة المياه فوق 2.2 dS/m وارتفاع الـ pH (نقص الحديد والاصفرار). يحتاج كالسيوم متاح (جبس زراعي) لتكوين القرون.",
+      "notes_en": "Very sensitive to water EC above 2.2 dS/m and alkaline pH (iron chlorosis). Requires available calcium (gypsum) for pod filling."
+    },
+    {
+      "id": "wheat",
+      "name_en": "Wheat (Bread / Durum)",
+      "name_ar": "قمح (خبز / مكرونة)",
+      "category": "winter_cereal",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [11, 12, 1, 2, 3, 4],
+      "factors": {
+        "ph": [5.0, 6.0, 7.8, 8.8],
+        "clay_pct": [5, 15, 40, 55],
+        "sand_pct": [5, 15, 65, 85],
+        "temp_mean_c": [4, 10, 22, 28],
+        "temp_max_mean_c": [10, 15, 25, 32]
+      },
+      "water": { "max_ec_ds_m": 4.2, "opt_ec_ds_m": 2.0, "kc_mid": 1.15, "season_m3_feddan": 2200, "drought_tolerance": "moderate" },
+      "npk_kg_feddan": { "N": 75, "P2O5": 30, "K2O": 24, "S": 18, "Zn": 1.0 },
+      "notes_ar": "محصول شتوي استراتيجي يتحمل ملوحة متوسطة؛ يحتاج مكافحة مبكرة للزمير البري وتجزئة دفعات الأزوت في الرملي.",
+      "notes_en": "Strategic winter cereal with moderate salinity tolerance; requires early wild oat control and split nitrogen in sandy soils."
+    },
+    {
+      "id": "barley",
+      "name_en": "Barley",
+      "name_ar": "شعير",
+      "category": "winter_cereal",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [11, 12, 1, 2, 3, 4],
+      "factors": {
+        "ph": [5.0, 6.0, 8.2, 9.0],
+        "clay_pct": [5, 10, 40, 55],
+        "sand_pct": [5, 15, 78, 94],
+        "temp_mean_c": [4, 10, 22, 30],
+        "temp_max_mean_c": [10, 15, 26, 33]
+      },
+      "water": { "max_ec_ds_m": 6.5, "opt_ec_ds_m": 3.5, "kc_mid": 1.10, "season_m3_feddan": 1850, "drought_tolerance": "very_high" },
+      "npk_kg_feddan": { "N": 50, "P2O5": 24, "K2O": 20, "S": 12 },
+      "notes_ar": "خيار السنة الأولى الأفضل للأراضي الصحراوية المالحة والقلوية لتقليل المخاطر وبناء المادة العضوية.",
+      "notes_en": "Best low-risk Year-1 starter crop for saline and alkaline desert reclamation soils."
+    },
+    {
+      "id": "alfalfa",
+      "name_en": "Alfalfa (Lucerne)",
+      "name_ar": "برسيم حجازي",
+      "category": "perennial_forage",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "nitrogen_credit_kg_feddan": 35,
+      "factors": {
+        "ph": [5.5, 6.5, 8.0, 9.0],
+        "clay_pct": [5, 15, 35, 50],
+        "sand_pct": [10, 20, 72, 88],
+        "temp_mean_c": [8, 15, 28, 35],
+        "temp_max_mean_c": [15, 22, 36, 42]
+      },
+      "water": { "max_ec_ds_m": 3.2, "opt_ec_ds_m": 1.5, "kc_mid": 1.10, "season_m3_feddan": 5800, "drought_tolerance": "moderate" },
+      "npk_kg_feddan": { "N": 20, "P2O5": 45, "K2O": 60, "S": 25, "B": 0.5 },
+      "notes_ar": "مثبت قوي للنيتروجين وكاسر ممتاز لدورة الحشائش، لكنه مستهلك مرتفع للمياه.",
+      "notes_en": "Strong nitrogen fixer and effective weed-cycle breaker, though water demand is high."
+    },
+    {
+      "id": "berseem",
+      "name_en": "Egyptian Clover (Berseem)",
+      "name_ar": "برسيم مصري (مسقاوي / فحل)",
+      "category": "winter_forage",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [10, 11, 12, 1, 2, 3, 4],
+      "nitrogen_credit_kg_feddan": 25,
+      "factors": {
+        "ph": [5.5, 6.5, 8.0, 8.7],
+        "clay_pct": [8, 18, 45, 60],
+        "sand_pct": [5, 15, 60, 80],
+        "temp_mean_c": [8, 14, 24, 30],
+        "temp_max_mean_c": [15, 20, 30, 36]
+      },
+      "water": { "max_ec_ds_m": 2.5, "opt_ec_ds_m": 1.2, "kc_mid": 1.05, "season_m3_feddan": 2900, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 18, "P2O5": 35, "K2O": 30, "S": 15 },
+      "notes_ar": "يحسن بنية التربة ويمنع تكوين بذور الزمير البري بفضل الحش المتكرر.",
+      "notes_en": "Improves soil structure and prevents wild oat seed set through repeated cutting."
+    },
+    {
+      "id": "sugar_beet",
+      "name_en": "Sugar Beet",
+      "name_ar": "بنجر السكر",
+      "category": "winter_root",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [10, 11, 12, 1, 2, 3, 4],
+      "factors": {
+        "ph": [5.5, 6.5, 8.2, 9.0],
+        "clay_pct": [8, 15, 35, 50],
+        "sand_pct": [10, 20, 68, 85],
+        "temp_mean_c": [6, 12, 24, 30],
+        "temp_max_mean_c": [10, 15, 28, 34]
+      },
+      "water": { "max_ec_ds_m": 5.5, "opt_ec_ds_m": 3.0, "kc_mid": 1.15, "season_m3_feddan": 2650, "drought_tolerance": "high" },
+      "npk_kg_feddan": { "N": 70, "P2O5": 35, "K2O": 55, "B": 1.0, "S": 20 },
+      "notes_ar": "محصول اقتصادي ممتاز للمناطق ذات المياه المتوسطة الملوحة؛ لا تهمل البورون لتجنب عفن القلب.",
+      "notes_en": "Strong cash crop for moderately saline water; include boron to prevent heart rot."
+    },
+    {
+      "id": "potato",
+      "name_en": "Potato",
+      "name_ar": "بطاطس",
+      "category": "winter_veg",
+      "perennial": false,
+      "cycle_months": 4,
+      "season_months": [11, 12, 1, 2, 3],
+      "factors": {
+        "ph": [4.5, 5.5, 7.0, 8.0],
+        "clay_pct": [5, 10, 25, 40],
+        "sand_pct": [20, 35, 78, 92],
+        "temp_mean_c": [7, 12, 20, 26],
+        "temp_max_mean_c": [12, 16, 25, 32]
+      },
+      "water": { "max_ec_ds_m": 1.8, "opt_ec_ds_m": 1.0, "kc_mid": 1.15, "season_m3_feddan": 2400, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 85, "P2O5": 45, "K2O": 115, "Ca": 35, "MgO": 15, "Zn": 1.2 },
+      "notes_ar": "دورة سريعة (4 شهور) بعائد مرتفع، لكنه شديد الحساسية للملوحة ويحتاج تربة مفككة وماء عذب.",
+      "notes_en": "Fast 4-month high-return cycle, but very sensitive to salinity and requires loose sandy loam with low-EC water."
+    },
+    {
+      "id": "tomato",
+      "name_en": "Tomato",
+      "name_ar": "طماطم",
+      "category": "veg",
+      "perennial": false,
+      "cycle_months": 4,
+      "season_months": [2, 3, 4, 5, 6],
+      "factors": {
+        "ph": [5.0, 6.0, 7.5, 8.2],
+        "clay_pct": [5, 12, 30, 45],
+        "sand_pct": [10, 25, 68, 86],
+        "temp_mean_c": [10, 18, 26, 32],
+        "temp_max_mean_c": [20, 24, 32, 38]
+      },
+      "water": { "max_ec_ds_m": 2.4, "opt_ec_ds_m": 1.3, "kc_mid": 1.15, "season_m3_feddan": 2800, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 90, "P2O5": 45, "K2O": 120, "Ca": 40, "MgO": 18, "B": 0.5 },
+      "notes_ar": "يتطلب كالسيوم منتظم لمنع عفن الطرف الزهري وتسميد بوتاسي دقيق أثناء العقد.",
+      "notes_en": "Needs consistent calcium to prevent blossom-end rot and precision potassium during fruit set."
+    },
+    {
+      "id": "maize",
+      "name_en": "Maize (Corn)",
+      "name_ar": "ذرة صفراء / شامية",
+      "category": "summer_cereal",
+      "perennial": false,
+      "cycle_months": 4,
+      "season_months": [4, 5, 6, 7, 8, 9],
+      "factors": {
+        "ph": [5.0, 5.8, 7.5, 8.5],
+        "clay_pct": [10, 18, 35, 50],
+        "sand_pct": [10, 20, 62, 82],
+        "temp_mean_c": [12, 18, 27, 34],
+        "temp_max_mean_c": [24, 28, 35, 40]
+      },
+      "water": { "max_ec_ds_m": 2.0, "opt_ec_ds_m": 1.1, "kc_mid": 1.20, "season_m3_feddan": 3200, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 95, "P2O5": 35, "K2O": 40, "Zn": 1.5, "S": 18 },
+      "notes_ar": "دورة 4 شهور سريعة؛ حساس لنقص الزنك في الأراضي الجيرية وارتفاع ملوحة المياه.",
+      "notes_en": "Fast 4-month summer cycle; sensitive to zinc deficiency in calcareous soils and high water salinity."
+    },
+    {
+      "id": "citrus",
+      "name_en": "Citrus (Valencia / Mandarin)",
+      "name_ar": "موالح (فالنسيا / يوسفي)",
+      "category": "perennial_tree",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "factors": {
+        "ph": [5.0, 6.0, 7.5, 8.5],
+        "clay_pct": [5, 12, 30, 45],
+        "sand_pct": [15, 30, 72, 86],
+        "temp_mean_c": [12, 18, 28, 34],
+        "temp_max_mean_c": [18, 24, 36, 42]
+      },
+      "water": { "max_ec_ds_m": 1.7, "opt_ec_ds_m": 1.0, "kc_mid": 0.70, "season_m3_feddan": 4100, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 80, "P2O5": 30, "K2O": 90, "Fe": 2.8, "Zn": 2.0, "Mn": 1.5 },
+      "notes_ar": "شديد الحساسية للبورون والكلوريد وارتفاع الـ EC؛ يفضل معالجة المياه قبل التوسع في الزراعة.",
+      "notes_en": "Very sensitive to boron, chloride, and high EC; evaluate and treat well water before expansion."
+    },
+    {
+      "id": "grapes",
+      "name_en": "Table Grapes",
+      "name_ar": "عنب مائدة (تصديري)",
+      "category": "perennial_vine",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [3, 4, 5, 6, 7, 8, 9],
+      "factors": {
+        "ph": [5.0, 6.0, 8.0, 8.8],
+        "clay_pct": [5, 10, 35, 50],
+        "sand_pct": [10, 25, 72, 90],
+        "temp_mean_c": [10, 16, 26, 32],
+        "temp_max_mean_c": [20, 25, 36, 42]
+      },
+      "water": { "max_ec_ds_m": 2.1, "opt_ec_ds_m": 1.2, "kc_mid": 0.85, "season_m3_feddan": 3600, "drought_tolerance": "moderate" },
+      "npk_kg_feddan": { "N": 60, "P2O5": 32, "K2O": 95, "MgO": 16, "Fe": 2.2, "Zn": 1.6 },
+      "notes_ar": "مردود تصديري ممتاز، لكنه يتطلب ماء عذب نسبياً وإدارة دقيقة للحموضة والحديد المخلب.",
+      "notes_en": "Strong export return; requires relatively low-EC water and careful pH and chelated iron management."
+    },
+    {
+      "id": "pomegranate",
+      "name_en": "Pomegranate",
+      "name_ar": "رمان (وندر فل / منفلوطي)",
+      "category": "perennial_tree",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+      "factors": {
+        "ph": [5.5, 6.5, 8.3, 9.0],
+        "clay_pct": [5, 10, 32, 48],
+        "sand_pct": [15, 30, 80, 93],
+        "temp_mean_c": [12, 18, 30, 38],
+        "temp_max_mean_c": [22, 28, 40, 46]
+      },
+      "water": { "max_ec_ds_m": 4.2, "opt_ec_ds_m": 2.2, "kc_mid": 0.75, "season_m3_feddan": 3200, "drought_tolerance": "high" },
+      "npk_kg_feddan": { "N": 60, "P2O5": 28, "K2O": 80, "Ca": 30, "B": 0.6, "Zn": 1.2 },
+      "notes_ar": "ناجح جداً في سيناء والأراضي المستصلحة مع الري بالتنقيط والانتظام لمنع تشقق الثمار.",
+      "notes_en": "Performs strongly in Sinai and reclaimed desert plots under regular drip irrigation to avoid fruit cracking."
+    },
+    {
+      "id": "jojoba",
+      "name_en": "Jojoba",
+      "name_ar": "جوجوبا (استصلاح صحراوي)",
+      "category": "perennial_shrub",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "factors": {
+        "ph": [5.5, 6.5, 8.6, 9.4],
+        "clay_pct": [2, 5, 22, 35],
+        "sand_pct": [30, 50, 90, 97],
+        "temp_mean_c": [14, 20, 34, 42],
+        "temp_max_mean_c": [25, 30, 44, 50]
+      },
+      "water": { "max_ec_ds_m": 7.5, "opt_ec_ds_m": 3.5, "kc_mid": 0.45, "season_m3_feddan": 1500, "drought_tolerance": "very_high" },
+      "npk_kg_feddan": { "N": 35, "P2O5": 18, "K2O": 35, "S": 10 },
+      "notes_ar": "ممتاز للقطاعات الجيرية والرملية الفقيرة أو عالية الملوحة كحزام أمان اقتصادي بأقل استهلاك مائي.",
+      "notes_en": "Excellent for calcareous, saline, or low-fertility desert sectors with minimal water demand."
+    },
+    {
+      "id": "fig",
+      "name_en": "Desert Fig",
+      "name_ar": "تين (سلطاني / صحراوي)",
+      "category": "perennial_tree",
+      "perennial": true,
+      "cycle_months": 12,
+      "season_months": [3, 4, 5, 6, 7, 8, 9, 10],
+      "factors": {
+        "ph": [5.8, 6.5, 8.4, 9.0],
+        "clay_pct": [5, 10, 30, 45],
+        "sand_pct": [15, 35, 82, 94],
+        "temp_mean_c": [12, 18, 30, 37],
+        "temp_max_mean_c": [22, 28, 39, 45]
+      },
+      "water": { "max_ec_ds_m": 3.8, "opt_ec_ds_m": 2.0, "kc_mid": 0.65, "season_m3_feddan": 2500, "drought_tolerance": "high" },
+      "npk_kg_feddan": { "N": 50, "P2O5": 24, "K2O": 65, "Ca": 25, "Zn": 1.0 },
+      "notes_ar": "محصول ممتاز للمناطق الساحلية وشمال سيناء ويتحمل الجفاف والتربة الجيرية.",
+      "notes_en": "Well-suited to North Sinai and coastal desert zones with solid drought and lime tolerance."
+    },
+    {
+      "id": "sesame",
+      "name_en": "Sesame",
+      "name_ar": "سمسم",
+      "category": "summer_oilseed",
+      "perennial": false,
+      "cycle_months": 4,
+      "season_months": [5, 6, 7, 8],
+      "factors": {
+        "ph": [5.5, 6.2, 8.0, 8.6],
+        "clay_pct": [5, 10, 30, 42],
+        "sand_pct": [20, 40, 82, 94],
+        "temp_mean_c": [18, 24, 34, 40],
+        "temp_max_mean_c": [28, 32, 42, 47]
+      },
+      "water": { "max_ec_ds_m": 3.2, "opt_ec_ds_m": 1.8, "kc_mid": 0.95, "season_m3_feddan": 1900, "drought_tolerance": "high" },
+      "npk_kg_feddan": { "N": 45, "P2O5": 25, "K2O": 30, "S": 16 },
+      "notes_ar": "دورة صيفية سريعة جداً (4 شهور) ومنخفضة التكاليف ومناسبة للأراضي الرملية الحديثة.",
+      "notes_en": "Very fast 4-month summer oilseed with low input cost and good sandy reclamation performance."
+    },
+    {
+      "id": "onion",
+      "name_en": "Dry Onion",
+      "name_ar": "بصل جاف (تصديري)",
+      "category": "winter_veg",
+      "perennial": false,
+      "cycle_months": 6,
+      "season_months": [10, 11, 12, 1, 2, 3],
+      "factors": {
+        "ph": [5.8, 6.5, 7.8, 8.4],
+        "clay_pct": [5, 12, 32, 45],
+        "sand_pct": [15, 30, 75, 88],
+        "temp_mean_c": [8, 13, 22, 28],
+        "temp_max_mean_c": [14, 18, 28, 34]
+      },
+      "water": { "max_ec_ds_m": 1.9, "opt_ec_ds_m": 1.0, "kc_mid": 1.05, "season_m3_feddan": 2250, "drought_tolerance": "low" },
+      "npk_kg_feddan": { "N": 70, "P2O5": 35, "K2O": 55, "S": 25 },
+      "notes_ar": "يحتاج تربة خفيفة ومياه منخفضة الملوحة وكبريت زراعي لرفع الجودة والتخزين.",
+      "notes_en": "Requires light soil, low-salinity water, and sulfur for bulb quality and storage life."
+    }
+  ]
+}

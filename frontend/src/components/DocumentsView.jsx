@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { FileText, Upload, Download, Printer, FileType2, CheckCircle2, MapPin, Trash2 } from 'lucide-react';
 import { downloadTxtReport, downloadWordReport, parseDocumentFile, printPdfReport } from '../utils/reports';
 import { getTargetCropPlan, evaluateGroundwater } from '../data/api';
+import { downloadMergedHtmlReport } from './PrintReportSheet';
 
 export default function DocumentsView({
-  locale, farm, telemetry, documents, onAddDocument, onDeleteDocument, onJumpToCoords,
+  locale, farm, telemetry, weather, documents, onAddDocument, onDeleteDocument, onJumpToCoords,
 }) {
   const ar = locale === 'ar';
   const [parsing, setParsing] = useState(false);
@@ -20,7 +21,7 @@ export default function DocumentsView({
       onAddDocument(parsed);
       const found = Object.keys(parsed.detected_metrics || {}).length;
       if (parsed.detected_coords) {
-        setNotice(ar ? `تم رفع "${file.name}" واكتشاف إحداثيات داخل الملف (${parsed.detected_coords.center_lat}, ${parsed.detected_coords.center_lng})!` : `Uploaded "${file.name}" with detected coordinates!`);
+        setNotice(ar ? `تم رفع "${file.name}" واكتشاف إحداثيات (${parsed.detected_coords.center_lat.toFixed(6)}, ${parsed.detected_coords.center_lng.toFixed(6)})!` : `Uploaded "${file.name}" with detected coordinates!`);
       } else if (found > 0) {
         setNotice(ar ? `تم رفع "${file.name}" واستخراج ${found} مؤشر معملي تلقائياً.` : `Uploaded "${file.name}" and extracted ${found} metrics.`);
       } else {
@@ -39,8 +40,9 @@ export default function DocumentsView({
       getTargetCropPlan(farm?.target_crop || 'olive', farm?.area_feddans || 26, ec),
       evaluateGroundwater(farm?.well_info || {}, farm?.target_crop || 'olive'),
     ]);
-    const payload = { farm, telemetry, targetPlan, waterResult, locale };
+    const payload = { farm, telemetry, targetPlan, waterResult, weather, locale };
     if (type === 'pdf') printPdfReport();
+    else if (type === 'merged_html') downloadMergedHtmlReport({ locale, farm, telemetry, weather, documents });
     else if (type === 'word') downloadWordReport(payload);
     else if (type === 'txt') downloadTxtReport(payload);
     else {
@@ -59,25 +61,39 @@ export default function DocumentsView({
         <div>
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <Download size={20} className="text-madar-glow" />
-            {ar ? 'تحميل تقارير وبيانات الأرض' : 'Export Farm Data & Reports'}
+            {ar ? 'تحميل التقرير المجمّع وبيانات الأرض' : 'Export Merged Reports & Data'}
           </h2>
           <p className="text-xs text-slate-400 mt-1">
             {ar
-              ? `حمّل كل تحليلات ${farm?.name_ar} (القطاعات، الإحداثيات، المياه، التسميد، والتوصيات) بالصيغة المناسبة لك.`
-              : `Download complete analysis for ${farm?.name} in PDF, Word, TXT, or JSON.`}
+              ? `تقرير واحد شامل لـ ${farm?.name_ar} يضم: الإحداثيات WGS-84، القطاعات، الطقس المباشر والمخاطر، المحاصيل والتسميد، المياه والحشائش، وملفاتك المرفوعة.`
+              : `One merged report for ${farm?.name} compiling coords, zones, live weather, crops, NPK, water, weeds, and uploaded files.`}
           </p>
         </div>
 
+        <button
+          type="button"
+          onClick={() => handleExport('pdf')}
+          className="w-full text-start bg-gradient-to-l from-emerald-600/30 to-sky-600/30 hover:from-emerald-500/35 hover:to-sky-500/35 border border-emerald-400/50 rounded-2xl p-4 transition flex items-center justify-between gap-3"
+        >
+          <div>
+            <div className="flex items-center gap-2 font-black text-white text-sm sm:text-base"><Printer size={18} className="text-emerald-300" />{ar ? 'تصدير / طباعة التقرير الشامل المجمّع (PDF)' : 'Export Merged Executive Report (PDF)'}</div>
+            <p className="text-[11px] text-sky-100 mt-1">{ar ? 'يجمع جميع أقسام المنصة في ملف PDF عربي منسّق باللوجو والجداول.' : 'All sections formatted cleanly for A4 Arabic RTL PDF.'}</p>
+          </div>
+          <Download size={20} className="text-emerald-300 shrink-0" />
+        </button>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
-            onClick={() => handleExport('pdf')}
+            type="button"
+            onClick={() => handleExport('merged_html')}
             className="text-start bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/35 rounded-2xl p-4 transition"
           >
-            <div className="flex items-center gap-2 font-bold text-rose-300 text-sm"><Printer size={18} />PDF {ar ? 'تقرير تنفيذي' : 'Executive Report'}</div>
-            <p className="text-[11px] text-slate-300 mt-1">{ar ? 'جاهز للطباعة أو الحفظ كـ PDF مع اللوجو والجداول.' : 'Print-ready or Save as PDF with Madar header.'}</p>
+            <div className="flex items-center gap-2 font-bold text-rose-300 text-sm"><FileText size={18} />{ar ? 'نسخة جاهزة للطباعة (HTML→PDF)' : 'Standalone Printable HTML'}</div>
+            <p className="text-[11px] text-slate-300 mt-1">{ar ? 'ملف مستقل يعمل على الموبايل والكمبيوتر مع زر حفظ PDF.' : 'Works reliably on mobile & desktop WebViews.'}</p>
           </button>
 
           <button
+            type="button"
             onClick={() => handleExport('word')}
             className="text-start bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/35 rounded-2xl p-4 transition"
           >
@@ -86,6 +102,7 @@ export default function DocumentsView({
           </button>
 
           <button
+            type="button"
             onClick={() => handleExport('txt')}
             className="text-start bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 rounded-2xl p-4 transition"
           >
@@ -94,6 +111,7 @@ export default function DocumentsView({
           </button>
 
           <button
+            type="button"
             onClick={() => handleExport('json')}
             className="text-start bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 rounded-2xl p-4 transition"
           >

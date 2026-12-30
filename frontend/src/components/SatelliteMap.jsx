@@ -57,6 +57,9 @@ export default function SatelliteMap({
   onAddPoint,
   pickMode = false,
   onPickCoords,
+  inspectedPoint = null, // { lat, lng, inside }
+  onInspectPoint,
+  mapLayer = 'zones', // 'satellite' | 'zones' | 'ndvi' | 'moisture' | 'salinity' | 'weather'
   viewMode = '3d', // '3d' globe or '2d' flat
   autoSpin = false, // OFF by default so user ALWAYS has 100% control!
   onAutoSpinChange,
@@ -79,6 +82,7 @@ export default function SatelliteMap({
     onAddPoint,
     onSelectZone,
     onPickCoords,
+    onInspectPoint,
     onAutoSpinChange,
     onLiveCoords,
     viewMode,
@@ -90,6 +94,7 @@ export default function SatelliteMap({
     onAddPoint,
     onSelectZone,
     onPickCoords,
+    onInspectPoint,
     onAutoSpinChange,
     onLiveCoords,
     viewMode,
@@ -205,14 +210,17 @@ export default function SatelliteMap({
       map.addSource('farm', { type: 'geojson', data: EMPTY });
       map.addSource('zones', { type: 'geojson', data: EMPTY });
       map.addSource('draft', { type: 'geojson', data: EMPTY });
+      map.addSource('inspect', { type: 'geojson', data: EMPTY });
 
-      map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.38 } });
+      map.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.42 } });
       map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': ['get', 'color'], 'line-width': 2 } });
       map.addLayer({ id: 'zones-active', type: 'line', source: 'zones', filter: ['==', ['get', 'code'], ''], paint: { 'line-color': '#ffffff', 'line-width': 3.5 } });
       map.addLayer({ id: 'farm-outline', type: 'line', source: 'farm', paint: { 'line-color': '#4ade80', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
       map.addLayer({ id: 'draft-fill', type: 'fill', source: 'draft', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.25 } });
       map.addLayer({ id: 'draft-line', type: 'line', source: 'draft', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#38bdf8', 'line-width': 2.5 } });
       map.addLayer({ id: 'draft-pts', type: 'circle', source: 'draft', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': '#0284c7', 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'inspect-ring', type: 'circle', source: 'inspect', paint: { 'circle-radius': 13, 'circle-color': ['get', 'color'], 'circle-opacity': 0.28, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.5 } });
+      map.addLayer({ id: 'inspect-core', type: 'circle', source: 'inspect', paint: { 'circle-radius': 4.5, 'circle-color': '#ffffff' } });
 
       // Precision draggable target pin for exact 6-decimal coordinate lock
       const el = document.createElement('div');
@@ -240,6 +248,7 @@ export default function SatelliteMap({
         onAddPoint: addPt,
         onSelectZone: selZone,
         onPickCoords: pickCb,
+        onInspectPoint: inspectCb,
       } = liveRef.current;
       const lat = round6(e.lngLat.lat);
       const lng = round6(e.lngLat.lng);
@@ -255,6 +264,7 @@ export default function SatelliteMap({
         const hits = map.queryRenderedFeatures(e.point, { layers: ['zones-fill'] });
         if (hits[0] && selZone) selZone(hits[0].properties.code);
       }
+      inspectCb?.(lat, lng);
     });
 
     // ResizeObserver guarantees click/pin coordinates NEVER drift after layout or phone rotation
@@ -414,15 +424,60 @@ export default function SatelliteMap({
 
   useEffect(() => {
     if (!ready) return;
-    const src = mapRef.current?.getSource('zones');
+    const map = mapRef.current;
+    const src = map?.getSource('zones');
     if (!src) return;
+
+    const colorForZone = (z) => {
+      if (mapLayer === 'ndvi') {
+        const v = Number(z.health_metrics?.ndvi ?? 0.2);
+        return v >= 0.35 ? '#22c55e' : v >= 0.22 ? '#eab308' : '#ef4444';
+      }
+      if (mapLayer === 'moisture') {
+        const m = Number(z.health_metrics?.moisture_pct ?? 14);
+        return m >= 18 ? '#0284c7' : m >= 13 ? '#38bdf8' : '#f97316';
+      }
+      if (mapLayer === 'salinity') {
+        const ec = Number(z.soil_profile?.ec_ds_m ?? 2.5);
+        return ec >= 3.4 ? '#e11d48' : ec >= 2.5 ? '#f59e0b' : '#22c55e';
+      }
+      if (mapLayer === 'weather') return '#0ea5e9';
+      return z.color_hex || '#22c55e';
+    };
+
     const feats = (zones || []).filter((z) => z.geometry_geojson).map((z) => ({
       type: 'Feature',
-      properties: { code: z.code, color: z.color_hex || '#22c55e', label: z.label_ar },
+      properties: { code: z.code, color: colorForZone(z), label: z.label_ar },
       geometry: z.geometry_geojson,
     }));
     src.setData({ type: 'FeatureCollection', features: feats });
-  }, [ready, zones]);
+
+    if (map.getLayer('zones-fill')) {
+      const opacity = mapLayer === 'satellite' ? 0.0 : mapLayer === 'weather' ? 0.22 : 0.48;
+      map.setPaintProperty('zones-fill', 'fill-opacity', opacity);
+    }
+    if (map.getLayer('zones-line')) {
+      map.setPaintProperty('zones-line', 'line-opacity', mapLayer === 'satellite' ? 0.35 : 0.95);
+    }
+  }, [ready, zones, mapLayer]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const src = mapRef.current?.getSource('inspect');
+    if (!src) return;
+    if (!inspectedPoint) {
+      src.setData(EMPTY);
+      return;
+    }
+    src.setData({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        properties: { color: inspectedPoint.inside ? '#06b6d4' : '#f59e0b' },
+        geometry: { type: 'Point', coordinates: [inspectedPoint.lng, inspectedPoint.lat] },
+      }],
+    });
+  }, [ready, inspectedPoint]);
 
   useEffect(() => {
     if (!ready || !mapRef.current?.getLayer('zones-active')) return;

@@ -7,6 +7,7 @@ import { askAiAdvisor } from '../data/api';
 import { formatCoords, parseCoordinatesInput } from '../utils/coordinates';
 import { parseDocumentFile } from '../utils/reports';
 import { renderBidiText } from '../utils/formatText';
+import { parseAiCommands } from '../utils/aiCommands';
 
 const STORAGE_KEY = 'madar_ai_field_records_v1';
 
@@ -137,10 +138,22 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
 
 const renderFormatted = renderBidiText;
 
-export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role, onJumpToCoords, documents = [], onAddDocument }) {
+export default function FloatingMadarAssistant({
+  locale, farm, telemetry, labReports, role, onJumpToCoords,
+  documents = [], onAddDocument,
+  selectedPoint = null, openTrigger = 0, onOpenHandled, onExecuteActions,
+}) {
   const ar = locale === 'ar';
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('record'); // record | chat | history
+
+  useEffect(() => {
+    if (openTrigger > 0) {
+      setOpen(true);
+      setView('record');
+      onOpenHandled?.();
+    }
+  }, [openTrigger, onOpenHandled]);
   const [segment, setSegment] = useState(role === 'partner' ? 'partner' : role === 'supplier' ? 'supplier' : 'farmer');
   const [note, setNote] = useState('');
   const [recording, setRecording] = useState(false);
@@ -303,9 +316,17 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
       { role: 'user', text, attached: attached.map((d) => ({ id: d.id, file_name: d.file_name })) },
     ]);
     setChatLoading(true);
-    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale, documents, attached.length ? attached : documents);
-    setMessages((m) => [...m, { role: 'assistant', text: res.answer, badge: ar ? res.confidence_badge_ar : res.confidence_badge }]);
+    const plannedActions = parseAiCommands(text, { attachedDocs: attached, selectedPoint, farm });
+    const executed = onExecuteActions ? await onExecuteActions(plannedActions) : [];
+    const enrichedFarm = selectedPoint?.inside && selectedPoint.zone
+      ? { ...farm, well_info: { ...farm?.well_info, ec_ds_m: selectedPoint.zone.soil_profile?.ec_ds_m ?? farm?.well_info?.ec_ds_m, ph: selectedPoint.zone.soil_profile?.ph ?? farm?.well_info?.ph } }
+      : farm;
+    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, enrichedFarm, telemetry, labReports, locale, documents, attached.length ? attached : documents);
+    setMessages((m) => [...m, { role: 'assistant', text: res.answer, badge: ar ? res.confidence_badge_ar : res.confidence_badge, executedActions: executed || [] }]);
     setChatLoading(false);
+    if (plannedActions.some((a) => ['fly_to', 'set_layer', 'set_view', 'open_section'].includes(a.type))) {
+      setOpen(false);
+    }
   };
 
   return (
@@ -342,11 +363,18 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                   <div className="text-[10px] text-sky-300 flex items-center gap-1.5 flex-wrap">
                     <span className="inline-flex items-center gap-0.5">
                       <MapPin size={10} className="shrink-0" />
-                      <bdi dir="ltr" className="font-mono tabular-nums">{formatCoords(farm?.center_lat || 30.801488, farm?.center_lng || 32.511731, 6)}</bdi>
+                      <bdi dir="ltr" className="font-mono tabular-nums">
+                        {formatCoords(selectedPoint?.inside ? selectedPoint.lat : (farm?.center_lat || 30.801488), selectedPoint?.inside ? selectedPoint.lng : (farm?.center_lng || 32.511731), 6)}
+                      </bdi>
                     </span>
+                    {selectedPoint?.inside && (
+                      <span className="bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 px-1.5 rounded">
+                        {ar ? `نقطة ${selectedPoint.zone?.code || ''}` : `Point ${selectedPoint.zone?.code || ''}`}
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-0.5">
                       <Satellite size={10} className="shrink-0" />
-                      <bdi dir="ltr" className="font-mono tabular-nums">NDVI {telemetry?.vegetation?.ndvi_mean ?? 0.24}</bdi>
+                      <bdi dir="ltr" className="font-mono tabular-nums">NDVI {selectedPoint?.inside ? (selectedPoint.zone?.health_metrics?.ndvi ?? telemetry?.vegetation?.ndvi_mean ?? 0.24) : (telemetry?.vegetation?.ndvi_mean ?? 0.24)}</bdi>
                     </span>
                   </div>
                 </div>

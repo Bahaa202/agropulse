@@ -6,19 +6,22 @@ import {
 import { askAiAdvisor } from '../data/api';
 import { parseDocumentFile } from '../utils/reports';
 import { renderBidiText } from '../utils/formatText';
+import { parseAiCommands } from '../utils/aiCommands';
 
 const QUICK_PROMPTS = {
   ar: [
-    'حلل الملف المرفق وأعطني خطة عمل مفصّلة',
-    'هل المياه في الملف تناسب الفول السوداني أم الزيتون؟',
-    'إيه أهم المخاطر والعناصر الناقصة حسب التقرير؟',
-    'لخّص أهم النتائج والتوصيات في الملف المرفوع',
+    'وجهني على الإحداثيات في الخريطة',
+    'فعّل طبقة رطوبة التربة على الخريطة',
+    'افتح قسم الطقس والمخاطر',
+    'حمّل التقرير الشامل المجمّع PDF',
+    'هل المياه في الملف تناسب الفول السوداني؟',
   ],
   en: [
-    'Analyze the attached file and give me a detailed action plan',
-    'Does the water in this file fit peanut or olive?',
-    'What are the key risks and nutrient deficits?',
-    'Summarize findings and recommendations from the file',
+    'Fly to coordinates on the map',
+    'Enable soil moisture layer on map',
+    'Open live weather & risks section',
+    'Export merged PDF report',
+    'Does the water fit peanut?',
   ],
 };
 
@@ -45,6 +48,7 @@ const METRIC_LABELS = {
 export default function AiAdvisorView({
   locale, t, farm, telemetry, labReports,
   documents = [], onAddDocument, onDeleteDocument, onJumpToCoords,
+  selectedPoint = null, onExecuteActions, onExportMergedPdf,
 }) {
   const ar = locale === 'ar';
   const [input, setInput] = useState('');
@@ -63,8 +67,8 @@ export default function AiAdvisorView({
       confidence_badge_ar: farm?.well_info?.lab_tested ? t.labCalibrated : t.satEstimate,
       sources: ['docs/agronomy-kb/crops.json', 'docs/agronomy-kb/water_salinity.json'],
       text: ar
-        ? `أهلاً بك في **مساعد مدار الذكي**.\nاضغط زر **إرفاق ملف** لإضافة ملف PDF أو Word أو JSON أو TXT **داخل رسالتك**، اكتب سؤالك ثم اضغط **إرسال** — وسيقوم المساعد بتحليل **الأرقام والنص الفعليين داخل الملف**.`
-        : `Welcome to **Madar AI**.\nAttach a **PDF, Word (.docx/.doc), JSON, or TXT** file **right inside your message**, type your question, and press **Send**.`,
+        ? `أهلاً بك في **مساعد مدار الذكي**.\nأرفق ملف **PDF / Word / JSON / TXT** داخل رسالتك أو اطلب أوامر مباشرة:\n• «وجهني على الإحداثيات على الخريطة» أو اكتب إحداثيات جديدة\n• «فعّل طبقة رطوبة التربة / الملوحة / NDVI / الطقس»\n• «افتح قسم المخاطر / المحاصيل / المياه»\n• «حمّل التقرير الشامل المجمّع PDF»`
+        : `Welcome to **Madar AI**.\nAttach **PDF / Word / JSON / TXT** or run live actions:\n• "Show coordinates on the map"\n• "Enable moisture / salinity / NDVI / weather layer"\n• "Open risks / crops / water section"\n• "Export merged PDF report"`,
     },
   ]);
 
@@ -100,8 +104,8 @@ export default function AiAdvisorView({
     if ((!rawText && attached.length === 0) || loading) return;
 
     const question = rawText || (ar
-      ? `حلل الملف المرفق (${attached.map((d) => d.file_name).join('، ')}) وأعطني تشخيصاً دقيقاً وخطة عمل مخصّصة`
-      : `Analyze the attached file (${attached.map((d) => d.file_name).join(', ')}) and give me a tailored action plan`);
+      ? `حلل الملف المرفق (${attached.map((d) => d.file_name).join('، ')}) ووجّهني على الخريطة وأعطني خطة عمل شاملة`
+      : `Analyze attached file (${attached.map((d) => d.file_name).join(', ')}), locate on map, and give full plan`);
 
     setInput('');
     setStagedDocs([]);
@@ -120,8 +124,15 @@ export default function AiAdvisorView({
     ]);
     setLoading(true);
 
+    // Execute live UI/Map actions directly from the user's message & attached file!
+    const plannedActions = parseAiCommands(question, { attachedDocs: attached, selectedPoint, farm });
+    const executed = onExecuteActions ? await onExecuteActions(plannedActions) : [];
+
     const contextDocs = attached.length ? attached : documents;
-    const res = await askAiAdvisor(question, farm, telemetry, labReports, locale, documents, contextDocs);
+    const enrichedFarm = selectedPoint?.inside && selectedPoint.zone
+      ? { ...farm, well_info: { ...farm?.well_info, ec_ds_m: selectedPoint.zone.soil_profile?.ec_ds_m ?? farm?.well_info?.ec_ds_m, ph: selectedPoint.zone.soil_profile?.ph ?? farm?.well_info?.ph } }
+      : farm;
+    const res = await askAiAdvisor(question, enrichedFarm, telemetry, labReports, locale, documents, contextDocs);
     const docWithMetrics = attached[0] || null;
 
     setMessages((m) => [
@@ -133,6 +144,7 @@ export default function AiAdvisorView({
         confidence_badge_ar: ar ? res.confidence_badge_ar : res.confidence_badge,
         sources: res.sources || [],
         docCard: docWithMetrics,
+        executedActions: executed || [],
       },
     ]);
     setLoading(false);
@@ -221,21 +233,42 @@ export default function AiAdvisorView({
 
               <div className="whitespace-pre-line">{renderBidiText(m.text)}</div>
 
-              {m.docCard?.detected_coords && onJumpToCoords && (
-                <button
-                  type="button"
-                  onClick={() => onJumpToCoords(m.docCard.detected_coords)}
-                  className="flex items-center gap-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-xl font-semibold text-xs max-w-full"
-                >
-                  <MapPin size={13} className="shrink-0" />
-                  <span className="truncate">
-                    {ar ? 'انتقل إلى الإحداثيات: ' : 'Fly to: '}
-                    <bdi dir="ltr" className="font-mono tabular-nums">
-                      {Number(m.docCard.detected_coords.center_lat).toFixed(6)}, {Number(m.docCard.detected_coords.center_lng).toFixed(6)}
-                    </bdi>
-                  </span>
-                </button>
+              {m.executedActions?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {m.executedActions.map((act, idx) => (
+                    <span key={idx} className="inline-flex items-center gap-1 text-[11px] bg-sky-500/15 border border-sky-400/40 text-sky-200 px-2.5 py-1 rounded-full font-semibold">
+                      ✅ {act}
+                    </span>
+                  ))}
+                </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                {m.docCard?.detected_coords && onJumpToCoords && (
+                  <button
+                    type="button"
+                    onClick={() => onJumpToCoords(m.docCard.detected_coords)}
+                    className="flex items-center gap-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-xl font-semibold text-xs max-w-full"
+                  >
+                    <MapPin size={13} className="shrink-0" />
+                    <span className="truncate">
+                      {ar ? 'انتقل للإحداثيات: ' : 'Fly to: '}
+                      <bdi dir="ltr" className="font-mono tabular-nums">
+                        {Number(m.docCard.detected_coords.center_lat).toFixed(6)}, {Number(m.docCard.detected_coords.center_lng).toFixed(6)}
+                      </bdi>
+                    </span>
+                  </button>
+                )}
+                {m.role === 'assistant' && m.docCard && onExportMergedPdf && (
+                  <button
+                    type="button"
+                    onClick={onExportMergedPdf}
+                    className="flex items-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 px-3 py-1.5 rounded-xl font-semibold text-xs"
+                  >
+                    📄 {ar ? 'تحميل التقرير المجمّع PDF' : 'Export Merged PDF'}
+                  </button>
+                )}
+              </div>
 
               {m.docCard?.extracted_preview && (
                 <details className="text-[11px] text-slate-400">

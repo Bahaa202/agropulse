@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Map, ShieldAlert, BarChart3, Sprout, Droplets, FileText, Bot, ShoppingBag, Building2,
-  Globe, Award, Rocket,
+  Globe, Award, Rocket, Menu, X, FileDown, CloudRain, Sparkles,
 } from 'lucide-react';
 import { TEXT } from './i18n';
 import { fetchSinaiDemo, fetchTelemetry, probeBackend } from './data/api';
-import { buildParcelFromPoint, round6, shiftParcelGeometry } from './utils/coordinates';
+import {
+  buildParcelFromPoint,
+  findZoneAtPoint,
+  isPointInsideFarm,
+  round6,
+  shiftParcelGeometry,
+} from './utils/coordinates';
+import { fetchLiveWeather } from './utils/weather';
+import { printPdfReport } from './utils/reports';
 import AtlasView from './components/AtlasView';
 import RisksView from './components/RisksView';
 import AnalyticsView from './components/AnalyticsView';
@@ -17,17 +25,39 @@ import MarketplaceView from './components/MarketplaceView';
 import PartnersPricingView from './components/PartnersPricingView';
 import OnboardingWizard from './components/OnboardingWizard';
 import FloatingMadarAssistant from './components/FloatingMadarAssistant';
+import PrintReportSheet from './components/PrintReportSheet';
 
-const NAV = [
-  { id: 'atlas', Icon: Map },
-  { id: 'risks', Icon: ShieldAlert },
-  { id: 'analytics', Icon: BarChart3 },
-  { id: 'crops', Icon: Sprout },
-  { id: 'water', Icon: Droplets },
-  { id: 'docs', Icon: FileText },
-  { id: 'ai', Icon: Bot },
-  { id: 'market', Icon: ShoppingBag },
-  { id: 'partners', Icon: Building2 },
+const NAV_GROUPS = [
+  {
+    id: 'monitor',
+    title_ar: 'الرصد والخرائط',
+    title_en: 'Monitoring & GIS',
+    items: [
+      { id: 'atlas', Icon: Map },
+      { id: 'risks', Icon: ShieldAlert },
+      { id: 'analytics', Icon: BarChart3 },
+    ],
+  },
+  {
+    id: 'decision',
+    title_ar: 'الذكاء والقرار',
+    title_en: 'Agronomy & AI',
+    items: [
+      { id: 'ai', Icon: Bot },
+      { id: 'crops', Icon: Sprout },
+      { id: 'water', Icon: Droplets },
+    ],
+  },
+  {
+    id: 'business',
+    title_ar: 'التقارير والأعمال',
+    title_en: 'Reports & Business',
+    items: [
+      { id: 'docs', Icon: FileText },
+      { id: 'market', Icon: ShoppingBag },
+      { id: 'partners', Icon: Building2 },
+    ],
+  },
 ];
 
 export default function App() {
@@ -38,6 +68,8 @@ export default function App() {
   const [farms, setFarms] = useState([]);
   const [farm, setFarm] = useState(null);
   const [telemetry, setTelemetry] = useState(null);
+  const [weather, setWeather] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
   const [visits, setVisits] = useState([]);
   const [labReports, setLabReports] = useState([]);
   const [documents, setDocuments] = useState([]);
@@ -46,14 +78,41 @@ export default function App() {
   const [drawing, setDrawing] = useState(false);
   const [draftPts, setDraftPts] = useState([]);
   const [jumpTarget, setJumpTarget] = useState(null);
+  const [viewMode, setViewMode] = useState('3d');
+  const [mapLayer, setMapLayer] = useState('zones');
+  const [cameraCommand, setCameraCommand] = useState(null);
+  const [inspectedPoint, setInspectedPoint] = useState(null);
+  const [drawerOpenTrigger, setDrawerOpenTrigger] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [actionToast, setActionToast] = useState('');
 
   const t = TEXT[locale];
   const ar = locale === 'ar';
+
+  const notifyAction = useCallback((msg) => {
+    setActionToast(msg);
+    window.clearTimeout(window.__madarToastTimer);
+    window.__madarToastTimer = window.setTimeout(() => setActionToast(''), 4200);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dir = ar ? 'rtl' : 'ltr';
     document.documentElement.lang = locale;
   }, [locale, ar]);
+
+  const loadWeather = useCallback(async (lat, lng, force = false) => {
+    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
+    setWeatherLoading(true);
+    const data = await fetchLiveWeather(lat, lng, force);
+    setWeather(data);
+    setWeatherLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (farm?.center_lat && farm?.center_lng) {
+      loadWeather(farm.center_lat, farm.center_lng, false);
+    }
+  }, [farm?.center_lat, farm?.center_lng, loadWeather]);
 
   const loadSinai = async ({ fly = false } = {}) => {
     const demo = await fetchSinaiDemo();
@@ -69,9 +128,11 @@ export default function App() {
       uploaded_at: l.sample_date,
     })));
     setSelectedZone('B');
+    setInspectedPoint(null);
     const tel = await fetchTelemetry(demo.farm);
     setTelemetry(tel);
     setTab('atlas');
+    setMobileMenuOpen(false);
     if (fly) {
       setJumpTarget({
         center_lat: demo.farm.center_lat,
@@ -92,6 +153,7 @@ export default function App() {
     const next = farms.find((f) => f.id === id);
     if (!next) return;
     setFarm(next);
+    setInspectedPoint(null);
     setTelemetry(await fetchTelemetry(next));
     setJumpTarget({
       center_lat: next.center_lat,
@@ -116,7 +178,7 @@ export default function App() {
       id: parsed.id || `jump-${Date.now()}`,
       slug: parsed.id || `plot-${Date.now()}`,
       name: parsed.name || `Plot (${cLat.toFixed(6)}, ${cLng.toFixed(6)})`,
-      name_ar: parsed.name_ar || parsed.name || `قطعة أرض (${cLat.toFixed(6)}, ${cLng.toFixed(6)})`,
+      name_ar: parsed.name_ar || parsed.name || `أرض \u2066(${cLat.toFixed(6)}, ${cLng.toFixed(6)})\u2069`,
       region: 'Egypt',
       status: 'virgin_reclamation',
       area_feddans: base.area_feddans || 20,
@@ -129,8 +191,8 @@ export default function App() {
     };
     setFarms((prev) => [newFarm, ...prev.filter((f) => f.id !== newFarm.id)]);
     setFarm(newFarm);
+    setInspectedPoint(null);
     setTab('atlas');
-    // Immediately emit exact jump target so the map NEVER flies to stale farm coords!
     setJumpTarget({
       center_lat: cLat,
       center_lng: cLng,
@@ -159,8 +221,25 @@ export default function App() {
     };
     setFarm(updated);
     setFarms((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+    setInspectedPoint(null);
     const tel = await fetchTelemetry(updated);
     setTelemetry(tel);
+  };
+
+  // STRICT tenant / neighbor privacy check whenever user taps ANY point on the map
+  const handleInspectPoint = (lat, lng) => {
+    if (!farm) return null;
+    const inside = isPointInsideFarm(lat, lng, farm);
+    if (inside) {
+      const zone = findZoneAtPoint(lat, lng, telemetry?.soil_zones || []);
+      if (zone?.code) setSelectedZone(zone.code);
+      const pt = { lat: round6(lat), lng: round6(lng), inside: true, zone };
+      setInspectedPoint(pt);
+      return pt;
+    }
+    const locked = { lat: round6(lat), lng: round6(lng), inside: false, zone: null };
+    setInspectedPoint(locked);
+    return locked;
   };
 
   const handleCreateFarm = async (newFarm) => {
@@ -168,6 +247,7 @@ export default function App() {
     setFarm(newFarm);
     setDrawing(false);
     setDraftPts([]);
+    setInspectedPoint(null);
     setTab('atlas');
     setJumpTarget({
       center_lat: newFarm.center_lat,
@@ -202,8 +282,41 @@ export default function App() {
     }
   };
 
+  // Bi-directional AI -> App/Map Action Executor
+  const executeAiActions = async (actions = []) => {
+    const done = [];
+    for (const act of actions) {
+      if (act.type === 'fly_to' && act.target) {
+        await handleJumpToParcel(act.target);
+        done.push(act.reason_ar);
+      } else if (act.type === 'set_layer' && act.layer) {
+        setMapLayer(act.layer);
+        setTab('atlas');
+        done.push(act.reason_ar);
+      } else if (act.type === 'set_view') {
+        if (act.viewMode === 'space') {
+          setViewMode('3d');
+          setTab('atlas');
+          setCameraCommand({ type: 'space', ts: Date.now() });
+        } else {
+          setViewMode(act.viewMode);
+          setTab('atlas');
+        }
+        done.push(act.reason_ar);
+      } else if (act.type === 'open_section' && act.tab) {
+        setTab(act.tab);
+        done.push(act.reason_ar);
+      } else if (act.type === 'export_pdf') {
+        setTimeout(() => printPdfReport(), 300);
+        done.push(act.reason_ar);
+      }
+    }
+    if (done.length) notifyAction(done[done.length - 1]);
+    return done;
+  };
+
   const handleExportJson = () => {
-    const payload = JSON.stringify({ generated_at: new Date().toISOString(), farm, telemetry, visits, labReports }, null, 2);
+    const payload = JSON.stringify({ generated_at: new Date().toISOString(), farm, telemetry, weather, visits, labReports }, null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -211,150 +324,261 @@ export default function App() {
     a.click();
   };
 
-  return (
-    <div className="min-h-[100dvh] madar-bg text-slate-100 flex flex-col overflow-x-clip">
-      {/* Official Madar Header */}
-      <header className="no-print sticky top-0 z-30 bg-[#061124]/95 backdrop-blur-md border-b border-madar-border">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-10 h-8 sm:w-11 sm:h-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-orbit-glow shrink-0">
-              <img src={`${import.meta.env.BASE_URL}madar-logo.png`} alt="مدار | MADAR" className="w-full h-full object-contain" />
+  const renderSidebarContent = () => (
+    <div className="flex flex-col h-full p-3 space-y-4">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-orbit-glow shrink-0">
+            <img src={`${import.meta.env.BASE_URL}madar-logo.png`} alt="مدار | MADAR" className="w-full h-full object-contain" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5 leading-none">
+              <span className="font-black text-lg text-white">{t.brand}</span>
+              <span className="text-madar-glow font-bold text-[11px] tracking-wider">| {t.brandEn}</span>
             </div>
+            <div className="text-[9px] text-sky-300 tracking-[0.08em] mt-0.5 truncate">{t.tagline}</div>
+          </div>
+        </div>
+        <button type="button" onClick={() => setMobileMenuOpen(false)} className="lg:hidden text-slate-400 hover:text-white p-1"><X size={19} /></button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto custom-scroll space-y-4 pe-0.5">
+        {NAV_GROUPS.map((grp) => (
+          <div key={grp.id} className="space-y-1">
+            <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400/90">
+              {ar ? grp.title_ar : grp.title_en}
+            </div>
+            {grp.items.map(({ id, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => { setTab(id); setMobileMenuOpen(false); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                  tab === id
+                    ? 'madar-active-pill text-white shadow'
+                    : 'text-slate-300 hover:bg-madar-card/80 hover:text-white'
+                }`}
+              >
+                <Icon size={16} className="shrink-0" />
+                <span className="truncate">{t.tabs[id]}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div className="shrink-0 space-y-2 pt-3 border-t border-madar-border/70">
+        <button
+          type="button"
+          onClick={() => loadSinai({ fly: true })}
+          className="w-full flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs py-2 rounded-xl transition"
+        >
+          <Rocket size={13} />
+          <span>{ar ? 'مزرعة سيناء — 26 فدان' : 'Sinai 26-Fed Demo'}</span>
+        </button>
+        <div className="bg-madar-navy/80 border border-madar-border rounded-xl p-2 text-[10px] text-slate-300 space-y-1">
+          <div className="flex items-center gap-1 text-amber-300 font-semibold">
+            <Award size={12} className="shrink-0" />
+            <span className="truncate">{t.nasaBadge}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-slate-400">
+            <span className={`w-2 h-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-sky-400'}`} />
+            <span>{online ? t.liveMode : t.demoMode}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const activeNavLabel = t.tabs[tab] || t.brand;
+
+  return (
+    <div className="min-h-[100dvh] madar-bg text-slate-100 flex overflow-x-clip">
+      {/* Desktop Executive Sidebar */}
+      <aside className="no-print hidden lg:flex lg:w-[236px] shrink-0 bg-[#050f20]/95 border-e border-madar-border sticky top-0 h-[100dvh]">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar Drawer */}
+      {mobileMenuOpen && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-72 max-w-[85vw] h-[100dvh] bg-[#050f20] border-e border-madar-border shadow-2xl">
+            {renderSidebarContent()}
+          </div>
+          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean Slim Executive Top Header */}
+        <header className="no-print sticky top-0 z-30 bg-[#061124]/92 backdrop-blur-md border-b border-madar-border px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-1.5 rounded-lg bg-madar-navy border border-madar-border text-slate-200"
+              aria-label="Menu"
+            >
+              <Menu size={19} />
+            </button>
             <div className="min-w-0">
-              <div className="flex items-baseline gap-1.5 sm:gap-2 leading-none">
-                <span className="font-black text-base sm:text-lg text-white">{t.brand}</span>
-                <span className="text-madar-glow font-bold text-xs tracking-wider">| {t.brandEn}</span>
-              </div>
-              <div className="text-[9px] sm:text-[10px] text-sky-300 tracking-[0.08em] font-semibold mt-0.5 truncate">{t.tagline} · <span className="tracking-normal text-slate-300 hidden sm:inline">{t.slogan}</span></div>
+              <div className="font-bold text-sm sm:text-base text-white truncate">{activeNavLabel}</div>
+              {farm && (
+                <div className="hidden sm:flex items-center gap-1.5 text-[10px] text-sky-300 truncate">
+                  <span className="truncate">{ar ? farm.name_ar : farm.name}</span>
+                  <span>·</span>
+                  <span>{farm.area_feddans} {ar ? 'فدان' : 'fed'}</span>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs">
-            <span className={`hidden sm:inline-flex px-2.5 py-1 rounded-full border text-[11px] ${online ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-sky-500/40 bg-sky-500/10 text-sky-300'}`}>
-              ● {online ? t.liveMode : t.demoMode}
-            </span>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className="bg-madar-surface border border-madar-border rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs text-slate-200 max-w-[130px] sm:max-w-none">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {weather?.current && (
+              <button
+                type="button"
+                onClick={() => setTab('risks')}
+                dir="ltr"
+                className="hidden md:flex items-center gap-1.5 bg-sky-500/12 hover:bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[11px] font-mono px-2.5 py-1.5 rounded-lg"
+              >
+                <CloudRain size={13} className="text-sky-400" />
+                <span>{weather.current.temp_c}°C</span>
+                <span>·</span>
+                <span>{weather.current.humidity_pct}%</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => printPdfReport()}
+              className="hidden sm:flex items-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg"
+              title={ar ? 'تصدير التقرير الشامل المجمّع PDF' : 'Export Merged PDF'}
+            >
+              <FileDown size={13} />
+              <span>{ar ? 'PDF مجمع' : 'Merged PDF'}</span>
+            </button>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="bg-madar-surface border border-madar-border rounded-lg px-2 py-1.5 text-[11px] text-slate-200 max-w-[115px] sm:max-w-none"
+            >
               {Object.entries(t.roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <button type="button" onClick={() => setLocale((l) => (l === 'ar' ? 'en' : 'ar'))} className="flex items-center gap-1 madar-active-pill text-white font-bold rounded-lg px-2.5 sm:px-3 py-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLocale((l) => (l === 'ar' ? 'en' : 'ar'))}
+              className="flex items-center gap-1 madar-active-pill text-white font-bold rounded-lg px-2.5 py-1.5 text-[11px]"
+            >
               <Globe size={13} />{ar ? 'EN' : 'عربي'}
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Sinai Demo Ribbon */}
-        <div className="border-t border-madar-border/70 bg-gradient-to-r from-[#041d38] via-[#072643] to-[#06322b]">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-4 py-1 flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
-            <div className="flex items-center gap-2 sm:gap-3 text-sky-100 min-w-0 truncate">
-              <span className="flex items-center gap-1 truncate"><Award size={12} className="text-amber-400 shrink-0" /><span className="truncate">{t.nasaBadge}</span></span>
-              <span className="hidden md:inline text-slate-500">|</span>
-              <span className="hidden md:inline text-emerald-200">{t.sinaiBadge}</span>
+        {/* Live AI Execution Confirmation Toast */}
+        {actionToast && (
+          <div className="no-print fixed top-16 inset-x-4 flex justify-center z-40 pointer-events-none">
+            <div className="bg-sky-600/95 backdrop-blur border border-sky-300 text-white text-xs font-bold px-4 py-2 rounded-full shadow-2xl flex items-center gap-2">
+              <Sparkles size={14} />
+              <span>{actionToast}</span>
             </div>
-            <button type="button" onClick={() => loadSinai({ fly: true })} className="shrink-0 flex items-center gap-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-2.5 sm:px-3 py-0.5 rounded-full transition whitespace-nowrap">
-              <Rocket size={12} /><span>{ar ? 'مزرعة سيناء' : 'Sinai Demo'}</span>
-            </button>
           </div>
-        </div>
+        )}
 
-        {/* 9 Clean Dedicated Sections */}
-        <nav className="max-w-[1440px] mx-auto px-2 sm:px-3 py-1.5 sm:py-2 flex overflow-x-auto no-scrollbar sm:custom-scroll gap-1 border-t border-madar-border/50">
-          {NAV.map(({ id, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition ${tab === id ? 'madar-active-pill text-white' : 'text-slate-300 hover:bg-madar-card/80 hover:text-white'}`}
-            >
-              <Icon size={13} /><span>{t.tabs[id]}</span>
-            </button>
-          ))}
-        </nav>
-      </header>
+        {/* Main Workspace Section */}
+        <main className="no-print flex-1 w-full max-w-[1380px] mx-auto px-2.5 sm:px-5 py-3 sm:py-4 pb-24 min-w-0">
+          {farm && tab === 'atlas' && (
+            <AtlasView
+              locale={locale} t={t} farm={farm} farms={farms} telemetry={telemetry} weather={weather}
+              selectedZone={selectedZone} setSelectedZone={setSelectedZone}
+              onSelectFarm={handleSelectFarm}
+              onOpenWizard={() => setWizardOpen(true)}
+              onJumpToParcel={handleJumpToParcel}
+              onPickExactCoords={handlePickExactCoords}
+              onOpenSection={setTab}
+              drawing={drawing} draftPts={draftPts}
+              onAddPoint={(pt) => setDraftPts((p) => [...p, pt])}
+              jumpTarget={jumpTarget}
+              viewMode={viewMode} setViewMode={setViewMode}
+              mapLayer={mapLayer} setMapLayer={setMapLayer}
+              cameraCommand={cameraCommand} setCameraCommand={setCameraCommand}
+              inspectedPoint={inspectedPoint}
+              onInspectPoint={handleInspectPoint}
+              onClearInspected={() => setInspectedPoint(null)}
+              onAskAboutPoint={(pt) => {
+                setInspectedPoint(pt);
+                setDrawerOpenTrigger((n) => n + 1);
+              }}
+            />
+          )}
+          {farm && tab === 'risks' && (
+            <RisksView
+              locale={locale}
+              farm={farm}
+              telemetry={telemetry}
+              weather={weather}
+              weatherLoading={weatherLoading}
+              onRefreshWeather={() => loadWeather(farm.center_lat, farm.center_lng, true)}
+            />
+          )}
+          {farm && tab === 'analytics' && <AnalyticsView locale={locale} farm={farm} telemetry={telemetry} />}
+          {farm && tab === 'crops' && <CropsTargetView locale={locale} t={t} farm={farm} onGoMarket={() => setTab('market')} />}
+          {farm && tab === 'water' && (
+            <WaterWeedsView
+              locale={locale} farm={farm}
+              onUpdateWell={(w) => setFarm((f) => ({ ...f, well_info: w }))}
+              labReports={labReports}
+              onAddLabReport={(rep) => {
+                setLabReports((prev) => [rep, ...prev]);
+                setDocuments((prev) => [{ id: rep.id, file_name: rep.file_name, report_type: rep.report_type, detected_metrics: rep.parsed_metrics, uploaded_at: rep.sample_date }, ...prev]);
+              }}
+            />
+          )}
+          {farm && tab === 'docs' && (
+            <DocumentsView
+              locale={locale}
+              farm={farm}
+              telemetry={telemetry}
+              weather={weather}
+              documents={documents}
+              onAddDocument={handleAddDocument}
+              onDeleteDocument={(id) => setDocuments((prev) => prev.filter((d) => d.id !== id))}
+              onJumpToCoords={handleJumpToParcel}
+            />
+          )}
+          {farm && tab === 'ai' && (
+            <AiAdvisorView
+              locale={locale}
+              t={t}
+              farm={farm}
+              telemetry={telemetry}
+              labReports={labReports}
+              documents={documents}
+              onAddDocument={handleAddDocument}
+              onDeleteDocument={(id) => setDocuments((prev) => prev.filter((d) => d.id !== id))}
+              onJumpToCoords={handleJumpToParcel}
+              selectedPoint={inspectedPoint}
+              onExecuteActions={executeAiActions}
+              onExportMergedPdf={() => printPdfReport()}
+            />
+          )}
+          {farm && tab === 'market' && <MarketplaceView locale={locale} farm={farm} role={role} />}
+          {farm && tab === 'partners' && (
+            <PartnersPricingView locale={locale} farm={farm} visits={visits} onPrint={() => setTab('docs')} onExportJson={handleExportJson} />
+          )}
+        </main>
+      </div>
 
-      {/* Main Dedicated Section */}
-      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-2.5 sm:px-4 py-3 sm:py-4 pb-20 min-w-0">
-        {farm && tab === 'atlas' && (
-          <AtlasView
-            locale={locale} t={t} farm={farm} farms={farms} telemetry={telemetry}
-            selectedZone={selectedZone} setSelectedZone={setSelectedZone}
-            onSelectFarm={handleSelectFarm}
-            onOpenWizard={() => setWizardOpen(true)}
-            onJumpToParcel={handleJumpToParcel}
-            onPickExactCoords={handlePickExactCoords}
-            onOpenSection={setTab}
-            drawing={drawing} draftPts={draftPts}
-            onAddPoint={(pt) => setDraftPts((p) => [...p, pt])}
-            jumpTarget={jumpTarget}
-          />
-        )}
-        {farm && tab === 'risks' && <RisksView locale={locale} farm={farm} telemetry={telemetry} />}
-        {farm && tab === 'analytics' && <AnalyticsView locale={locale} farm={farm} telemetry={telemetry} />}
-        {farm && tab === 'crops' && <CropsTargetView locale={locale} t={t} farm={farm} onGoMarket={() => setTab('market')} />}
-        {farm && tab === 'water' && (
-          <WaterWeedsView
-            locale={locale} farm={farm}
-            onUpdateWell={(w) => setFarm((f) => ({ ...f, well_info: w }))}
-            labReports={labReports}
-            onAddLabReport={(rep) => {
-              setLabReports((prev) => [rep, ...prev]);
-              setDocuments((prev) => [{ id: rep.id, file_name: rep.file_name, report_type: rep.report_type, detected_metrics: rep.parsed_metrics, uploaded_at: rep.sample_date }, ...prev]);
-            }}
-          />
-        )}
-        {farm && tab === 'docs' && (
-          <DocumentsView
-            locale={locale}
-            farm={farm}
-            telemetry={telemetry}
-            documents={documents}
-            onAddDocument={handleAddDocument}
-            onDeleteDocument={(id) => setDocuments((prev) => prev.filter((d) => d.id !== id))}
-            onJumpToCoords={handleJumpToParcel}
-          />
-        )}
-        {farm && tab === 'ai' && (
-          <AiAdvisorView
-            locale={locale}
-            t={t}
-            farm={farm}
-            telemetry={telemetry}
-            labReports={labReports}
-            documents={documents}
-            onAddDocument={handleAddDocument}
-            onDeleteDocument={(id) => setDocuments((prev) => prev.filter((d) => d.id !== id))}
-            onJumpToCoords={handleJumpToParcel}
-          />
-        )}
-        {farm && tab === 'market' && <MarketplaceView locale={locale} farm={farm} role={role} />}
-        {farm && tab === 'partners' && (
-          <PartnersPricingView locale={locale} farm={farm} visits={visits} onPrint={() => setTab('docs')} onExportJson={handleExportJson} />
-        )}
-      </main>
+      {/* Full Executive Merged Arabic RTL Print/PDF Sheet */}
+      <PrintReportSheet
+        locale={locale}
+        farm={farm}
+        telemetry={telemetry}
+        weather={weather}
+        documents={documents}
+        labReports={labReports}
+      />
 
-      {/* Printable PDF Report Layout */}
-      <section className="hidden print-only p-8 space-y-4">
-        <div className="border-b-2 border-emerald-700 pb-3 flex items-center gap-4">
-          <img src={`${import.meta.env.BASE_URL}madar-logo.png`} alt="Madar" className="w-16 h-12 object-contain" />
-          <div>
-            <h1 className="text-2xl font-black text-sky-900">مدار | MADAR — {ar ? 'تقرير ذكاء المزرعة الشامل' : 'Farm Intelligence Report'}</h1>
-            <p className="text-xs text-slate-600">{t.tagline} · {t.slogan} · {t.nasaBadge}</p>
-          </div>
-        </div>
-        <div className="print-card p-4 rounded-lg">
-          <h2 className="font-bold text-lg">{ar ? farm?.name_ar : farm?.name}</h2>
-          <p className="text-sm">{farm?.area_feddans} {ar ? 'فدان' : 'feddans'} · <bdi dir="ltr">{Number(farm?.center_lat || 0).toFixed(6)}°N, {Number(farm?.center_lng || 0).toFixed(6)}°E</bdi> · NDVI: {telemetry?.vegetation?.ndvi_mean} · NDMI: {telemetry?.vegetation?.ndmi_mean} · EC: {farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m} dS/m</p>
-        </div>
-        <div className="print-card p-4 rounded-lg">
-          <h3 className="font-bold mb-2">{ar ? 'تحليل القطاعات المتباينة' : 'Parcel Zones'}</h3>
-          {(telemetry?.soil_zones || []).map((z) => (
-            <div key={z.code} className="text-sm py-1 border-b border-slate-200">
-              <b>{ar ? z.label_ar : z.label}</b> ({z.area_feddans} fed) — Sand {z.soil_profile?.sand_pct}%, pH {z.soil_profile?.ph}, NDVI {z.health_metrics?.ndvi}, Survival {z.health_metrics?.survival_pct}%
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Global Floating Voice-Enabled Madar AI Assistant (auto-jumps map if coordinates pasted!) */}
+      {/* Global Floating Voice-Enabled Madar AI Co-Pilot (with exact selected point context & live actions!) */}
       {farm && tab !== 'ai' && (
         <FloatingMadarAssistant
           locale={locale}
@@ -365,6 +589,10 @@ export default function App() {
           onJumpToCoords={handleJumpToParcel}
           documents={documents}
           onAddDocument={handleAddDocument}
+          selectedPoint={inspectedPoint}
+          openTrigger={drawerOpenTrigger}
+          onOpenHandled={() => setDrawerOpenTrigger(0)}
+          onExecuteActions={executeAiActions}
         />
       )}
 

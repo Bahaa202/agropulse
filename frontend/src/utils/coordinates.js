@@ -235,6 +235,53 @@ export function computeBoundsLngLat(geometry_geojson) {
   return [[minLng, minLat], [maxLng, maxLat]];
 }
 
+// Strict ray-casting point-in-polygon check (GeoJSON [lng, lat] ring) with tiny ~1.5m edge tolerance
+export function pointInPolygonLngLat(lng, lat, geometry_geojson) {
+  const ring = geometry_geojson?.coordinates?.[0];
+  if (!Array.isArray(ring) || ring.length < 3 || !isValidLatLng(lat, lng)) return false;
+
+  // Quick bounding-box reject with 0.000015 deg (~1.5m) boundary tolerance
+  const tol = 0.000015;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+
+    // Check if point sits almost exactly on segment (edge tolerance)
+    const dx = xj - xi;
+    const dy = yj - yi;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq > 0) {
+      const t = Math.max(0, Math.min(1, ((lng - xi) * dx + (lat - yi) * dy) / lenSq));
+      const px = xi + t * dx;
+      const py = yi + t * dy;
+      if (Math.hypot(lng - px, lat - py) <= tol) return true;
+    }
+
+    const intersect = ((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-18) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+// Tenant/neighbor isolation check: ONLY true inside the user's OWN locked parcel polygon!
+export function isPointInsideFarm(lat, lng, farm) {
+  if (!farm?.geometry_geojson) return false;
+  return pointInPolygonLngLat(Number(lng), Number(lat), farm.geometry_geojson);
+}
+
+// Find the exact soil zone containing (lat, lng) inside the user's parcel
+export function findZoneAtPoint(lat, lng, zones = []) {
+  for (const z of zones) {
+    if (z.geometry_geojson && pointInPolygonLngLat(Number(lng), Number(lat), z.geometry_geojson)) {
+      return z;
+    }
+  }
+  return zones[0] || null;
+}
+
 function parseDmsToken(deg, min, sec, hemi) {
   let val = Number(deg) + (Number(min) || 0) / 60 + (Number(sec) || 0) / 3600;
   if (!Number.isFinite(val)) return null;

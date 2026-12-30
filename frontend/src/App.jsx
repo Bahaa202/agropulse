@@ -200,15 +200,15 @@ export default function App() {
           </div>
         </div>
 
-        {/* 8 Clean Dedicated Sections */}
-        <nav className="max-w-[1440px] mx-auto px-4 py-2 flex overflow-x-auto custom-scroll gap-1.5 border-t border-madar-border/50">
+        {/* 9 Clean Dedicated Sections */}
+        <nav className="max-w-[1440px] mx-auto px-3 py-2 flex overflow-x-auto custom-scroll gap-1 border-t border-madar-border/50">
           {NAV.map(({ id, Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${tab === id ? 'madar-active-pill text-white' : 'text-slate-300 hover:bg-madar-card/80 hover:text-white'}`}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition ${tab === id ? 'madar-active-pill text-white' : 'text-slate-300 hover:bg-madar-card/80 hover:text-white'}`}
             >
-              <Icon size={14} /><span>{t.tabs[id]}</span>
+              <Icon size={13} /><span>{t.tabs[id]}</span>
             </button>
           ))}
         </nav>

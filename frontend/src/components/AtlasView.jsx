@@ -183,8 +183,8 @@ export default function AtlasView({
 
             {/* Floating Dive-to-Parcel CTA when viewing Earth from Space */}
             {mapZoom < 6 && !drawing && (
-              <div className="absolute top-4 start-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10 pointer-events-none">
-                <div className="bg-madar-navy/85 backdrop-blur border border-sky-400/40 text-sky-100 text-[11px] font-semibold px-3.5 py-1 rounded-full shadow-orbit-glow">
+              <div className="absolute top-4 inset-x-14 flex flex-col items-center gap-2 z-10 pointer-events-none">
+                <div className="bg-madar-navy/85 backdrop-blur border border-sky-400/40 text-sky-100 text-[11px] font-semibold px-3.5 py-1 rounded-full shadow-orbit-glow text-center">
                   {ar ? '🌍 الكرة الأرضية ثلاثية الأبعاد — مدار الفضاء' : '🌍 3D Spherical Earth — Orbital Space View'}
                 </div>
                 <button
@@ -198,8 +198,10 @@ export default function AtlasView({
             )}
 
             {drawing && (
-              <div className="absolute top-3 start-1/2 -translate-x-1/2 bg-sky-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
-                {ar ? `انقر على الخريطة لتحديد أركان الأرض (${draftPts.length} نقاط)` : `Click map to draw corners (${draftPts.length} pts)`}
+              <div className="absolute top-3 inset-x-14 flex justify-center pointer-events-none">
+                <div className="bg-sky-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg">
+                  {ar ? `انقر على الخريطة لتحديد أركان الأرض (${draftPts.length} نقاط)` : `Click map to draw corners (${draftPts.length} pts)`}
+                </div>
               </div>
             )}
 

@@ -205,7 +205,7 @@ export default function AtlasView({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-bold text-base text-white">{ar ? farm?.name_ar : farm?.name}</h2>
-                <p className="text-xs text-slate-400">{farm?.area_feddans} {ar ? 'فدان' : 'feddans'} · {Number(farm?.center_lat || 0).toFixed(4)}°N, {Number(farm?.center_lng || 0).toFixed(4)}°E</p>
+                <p className="text-xs text-slate-400">{farm?.area_feddans} {ar ? 'فدان' : 'feddans'} · <span dir="ltr" className="inline-block">{Number(farm?.center_lat || 0).toFixed(4)}°N, {Number(farm?.center_lng || 0).toFixed(4)}°E</span></p>
               </div>
               <button onClick={onOpenWizard} className="shrink-0 flex items-center gap-1 madar-active-pill text-white text-xs font-semibold px-3 py-1.5 rounded-xl">
                 <Plus size={14} />{ar ? 'رسم قطعة' : 'Draw'}

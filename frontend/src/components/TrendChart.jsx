@@ -15,7 +15,7 @@ export default function TrendChart({ points = [], locale = 'ar' }) {
           <span className="text-sky-400">● NDMI</span>
         </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" style={{ direction: 'ltr' }}>
         {[-0.2, 0, 0.2, 0.4, 0.6].map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke={g === 0 ? '#64748b' : '#1e293b'} strokeWidth="1" />

@@ -274,7 +274,7 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
       {/* Floating Glowing Madar AI Button */}
       <button
         onClick={() => setOpen((v) => !v)}
-        className="no-print fixed bottom-5 start-5 z-40 flex items-center gap-2.5 bg-gradient-to-l from-emerald-500 to-sky-600 hover:from-emerald-400 hover:to-sky-500 text-white font-bold px-4 py-3 rounded-full shadow-madar-glow border border-emerald-300/40 transition transform hover:scale-105"
+        className="no-print fixed bottom-5 end-5 z-40 flex items-center gap-2.5 bg-gradient-to-l from-emerald-500 to-sky-600 hover:from-emerald-400 hover:to-sky-500 text-white font-bold px-4 py-3 rounded-full shadow-madar-glow border border-emerald-300/40 transition transform hover:scale-105"
         aria-label={ar ? 'مساعد مدار الذكي' : 'Madar AI Assistant'}
       >
         <span className="relative flex h-3 w-3">

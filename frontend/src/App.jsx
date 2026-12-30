@@ -12,6 +12,7 @@ import AiAdvisorView from './components/AiAdvisorView';
 import MarketplaceView from './components/MarketplaceView';
 import PartnersPricingView from './components/PartnersPricingView';
 import OnboardingWizard from './components/OnboardingWizard';
+import FloatingMadarAssistant from './components/FloatingMadarAssistant';
 
 const NAV = [
   { id: 'atlas', Icon: Map },
@@ -88,15 +89,25 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Header */}
-      <header className="no-print sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+    <div className="min-h-screen madar-bg text-slate-100 flex flex-col">
+      {/* Official Madar Space-Navy Header */}
+      <header className="no-print sticky top-0 z-30 bg-[#061124]/92 backdrop-blur-md border-b border-madar-border">
         <div className="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          {/* Official Brand Logo + Wordmark */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center font-black text-slate-950 text-lg">م</div>
+            <div className="w-12 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-orbit-glow shrink-0">
+              <img
+                src={`${import.meta.env.BASE_URL}madar-logo.png`}
+                alt="مدار | MADAR"
+                className="w-full h-full object-contain"
+              />
+            </div>
             <div>
-              <div className="font-black text-sm sm:text-base leading-tight text-white">{t.brand}</div>
-              <div className="text-[11px] text-slate-400">{t.subtitle}</div>
+              <div className="flex items-baseline gap-2 leading-none">
+                <span className="font-black text-lg text-white">{t.brand}</span>
+                <span className="text-madar-glow font-bold text-sm tracking-wider">| {t.brandEn}</span>
+              </div>
+              <div className="text-[10px] text-sky-300 tracking-[0.14em] font-semibold mt-0.5">{t.tagline} · <span className="tracking-normal text-slate-300">{t.slogan}</span></div>
             </div>
           </div>
 
@@ -107,32 +118,32 @@ export default function App() {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+              className="bg-madar-surface border border-madar-border rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
             >
               {Object.entries(t.roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
             <button
               onClick={() => window.print()}
-              className="hidden sm:flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200"
+              className="hidden sm:flex items-center gap-1 bg-madar-surface hover:bg-madar-card border border-madar-border rounded-lg px-2.5 py-1.5 text-slate-200"
             >
-              <Printer size={13} /><span>{ar ? 'تقرير' : 'Report'}</span>
+              <Printer size={13} /><span>{t.printReport}</span>
             </button>
             <button
               onClick={() => setLocale((l) => (l === 'ar' ? 'en' : 'ar'))}
-              className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg px-3 py-1.5"
+              className="flex items-center gap-1 madar-active-pill text-white font-bold rounded-lg px-3 py-1.5"
             >
               <Globe size={13} />{ar ? 'EN' : 'عربي'}
             </button>
           </div>
         </div>
 
-        {/* One-Click Sinai Demo & Recognition Strip */}
-        <div className="border-t border-slate-800/80 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-emerald-950/80">
+        {/* Sinai Demo & NASA Recognition Ribbon */}
+        <div className="border-t border-madar-border/70 bg-gradient-to-r from-[#041d38] via-[#072643] to-[#06322b]">
           <div className="max-w-[1440px] mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex flex-wrap items-center gap-3 text-emerald-200">
+            <div className="flex flex-wrap items-center gap-3 text-sky-100">
               <span className="flex items-center gap-1"><Award size={12} className="text-amber-400" />{t.nasaBadge}</span>
               <span className="hidden md:inline text-slate-500">|</span>
-              <span className="hidden md:inline text-slate-300">{t.sinaiBadge}</span>
+              <span className="hidden md:inline text-emerald-200">{t.sinaiBadge}</span>
             </div>
             <button
               onClick={loadSinai}
@@ -143,22 +154,22 @@ export default function App() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <nav className="max-w-[1440px] mx-auto px-4 flex overflow-x-auto custom-scroll gap-1 border-t border-slate-800/60">
+        {/* Glowing Pill Navigation */}
+        <nav className="max-w-[1440px] mx-auto px-4 py-2 flex overflow-x-auto custom-scroll gap-1.5 border-t border-madar-border/50">
           {NAV.map(({ id, Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition ${tab === id ? 'border-emerald-400 text-emerald-300' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${tab === id ? 'madar-active-pill text-white' : 'text-slate-300 hover:bg-madar-card/80 hover:text-white'}`}
             >
-              <Icon size={15} /><span>{t.tabs[id]}</span>
+              <Icon size={14} /><span>{t.tabs[id]}</span>
             </button>
           ))}
         </nav>
       </header>
 
-      {/* Main Content */}
-      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-4 py-4">
+      {/* Main Workspace */}
+      <main className="no-print flex-1 max-w-[1440px] w-full mx-auto px-4 py-4 pb-20">
         {farm && tab === 'atlas' && (
           <AtlasView
             locale={locale} t={t} farm={farm} farms={farms} telemetry={telemetry}
@@ -194,15 +205,18 @@ export default function App() {
         )}
       </main>
 
-      {/* Printable / Exportable Farm Intelligence Report */}
+      {/* Printable Farm Intelligence Report */}
       <section className="hidden print-only p-8 space-y-4">
-        <div className="border-b-2 border-emerald-700 pb-3">
-          <h1 className="text-2xl font-black text-emerald-800">{t.brand} — {ar ? 'تقرير ذكاء المزرعة الشامل' : 'Farm Intelligence Report'}</h1>
-          <p className="text-sm text-slate-600">{t.nasaBadge} · {t.sinaiBadge}</p>
+        <div className="border-b-2 border-emerald-700 pb-3 flex items-center gap-4">
+          <img src={`${import.meta.env.BASE_URL}madar-logo.png`} alt="Madar" className="w-16 h-12 object-contain" />
+          <div>
+            <h1 className="text-2xl font-black text-sky-900">مدار | MADAR — {ar ? 'تقرير ذكاء المزرعة الشامل' : 'Farm Intelligence Report'}</h1>
+            <p className="text-xs text-slate-600">{t.tagline} · {t.slogan} · {t.nasaBadge}</p>
+          </div>
         </div>
         <div className="print-card p-4 rounded-lg">
           <h2 className="font-bold text-lg">{ar ? farm?.name_ar : farm?.name}</h2>
-          <p className="text-sm">{farm?.area_feddans} {ar ? 'فدان' : 'feddans'} · NDVI: {telemetry?.vegetation?.ndvi_mean} · NDMI: {telemetry?.vegetation?.ndmi_mean} · Well EC: {farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m} dS/m</p>
+          <p className="text-sm">{farm?.area_feddans} {ar ? 'فدان' : 'feddans'} · Lat/Lng: {Number(farm?.center_lat || 30.8015).toFixed(4)}, {Number(farm?.center_lng || 32.5117).toFixed(4)} · NDVI: {telemetry?.vegetation?.ndvi_mean} · Well EC: {farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m} dS/m</p>
         </div>
         <div className="print-card p-4 rounded-lg">
           <h3 className="font-bold mb-2">{ar ? 'تحليل القطاعات المتباينة' : 'Parcel Zones'}</h3>
@@ -213,6 +227,17 @@ export default function App() {
           ))}
         </div>
       </section>
+
+      {/* Global Floating Voice-Enabled AI Assistant */}
+      {farm && (
+        <FloatingMadarAssistant
+          locale={locale}
+          farm={farm}
+          telemetry={telemetry}
+          labReports={labReports}
+          role={role}
+        />
+      )}
 
       {wizardOpen && (
         <OnboardingWizard

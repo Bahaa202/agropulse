@@ -50,7 +50,7 @@ def answer_grounded_chat(question, context, locale="ar"):
 
     if api_key:
         prompt = (
-            "You are GeoAgri Pro (Madar), an Egyptian desert reclamation agronomic advisor.\n"
+            "You are Madar (مدار), an Egyptian desert reclamation & GIS agronomic AI advisor.\n"
             "STRICT ANTI-HALLUCINATION RULES:\n"
             "- Only cite numbers present in the provided context or KB.\n"
             "- Clearly state if well water is NOT lab-tested.\n"

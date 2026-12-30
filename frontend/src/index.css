@@ -6,7 +6,25 @@
   html, body, #root {
     height: 100%;
     font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
+    background-color: #061124;
   }
+}
+
+.madar-bg {
+  background:
+    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(14, 165, 233, 0.22), transparent 60%),
+    radial-gradient(ellipse 45% 30% at 88% 8%, rgba(34, 197, 94, 0.14), transparent 60%),
+    #061124;
+}
+
+.madar-panel {
+  background: linear-gradient(180deg, rgba(13, 34, 63, 0.94), rgba(8, 22, 42, 0.96));
+  border: 1px solid rgba(25, 57, 95, 0.95);
+}
+
+.madar-active-pill {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
 }
 
 .custom-scroll::-webkit-scrollbar {
@@ -14,7 +32,7 @@
   height: 6px;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #1d4ed8;
   border-radius: 999px;
 }
 

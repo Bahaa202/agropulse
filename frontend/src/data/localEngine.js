@@ -340,6 +340,7 @@ export function localPricing(feddansRaw, cropId = 'olive', sharePct = 0.2) {
     custom_quote: custom,
     cycle_months: cycleMonths,
     cycle_label_ar: cycleMonths === 4 ? 'دورة قصيرة (4 شهور)' : cycleMonths === 6 ? 'دورة موسمية (6 شهور)' : 'دورة سنوية (12 شهراً)',
+    cycle_label_en: cycleMonths === 4 ? '4-month cycle' : cycleMonths === 6 ? '6-month seasonal cycle' : '12-month annual cycle',
     annual_band_egp: { min, max },
     estimated_annual_egp: annual,
     estimated_cycle_egp: Math.round((annual * factor) / 250) * 250,

@@ -160,7 +160,7 @@ export default function AtlasView({
             </div>
           )}
           {activeZone && (
-            <div className="absolute bottom-3 start-3 end-3 sm:end-auto sm:max-w-sm bg-slate-950/90 backdrop-blur border border-slate-700 rounded-xl p-3 text-xs shadow-xl">
+            <div className="absolute bottom-10 start-3 end-3 sm:end-auto sm:max-w-sm bg-slate-950/92 backdrop-blur border border-slate-700 rounded-xl p-3 text-xs shadow-xl">
               <div className="flex items-center gap-2 font-bold text-white mb-1">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ background: activeZone.color_hex }} />
                 {ar ? activeZone.label_ar : activeZone.label}

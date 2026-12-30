@@ -17,6 +17,19 @@ const QUICK_PROMPTS = {
   ],
 };
 
+const renderFormatted = (text) =>
+  String(text || '')
+    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+    .map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={idx} className="font-bold text-white">{part.slice(2, -2)}</strong>;
+      }
+      if (part.startsWith('`') && part.endsWith('`')) {
+        return <code key={idx} className="px-1 py-0.5 rounded bg-slate-900/80 text-emerald-300 text-[0.9em]">{part.slice(1, -1)}</code>;
+      }
+      return <span key={idx}>{part}</span>;
+    });
+
 export default function AiAdvisorView({ locale, t, farm, telemetry, labReports }) {
   const ar = locale === 'ar';
   const [input, setInput] = useState('');
@@ -66,7 +79,7 @@ export default function AiAdvisorView({ locale, t, farm, telemetry, labReports }
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
             <div className={`max-w-3xl rounded-2xl px-4 py-3 text-sm whitespace-pre-line ${m.role === 'user' ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-100' : 'bg-slate-800 border border-slate-700 text-slate-100'}`}>
-              <div>{m.text}</div>
+              <div>{renderFormatted(m.text)}</div>
               {m.role === 'assistant' && (
                 <div className="flex flex-wrap items-center gap-2 mt-2.5 pt-2 border-t border-slate-700/70 text-[10px] text-slate-400">
                   <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">{m.confidence_badge_ar}</span>

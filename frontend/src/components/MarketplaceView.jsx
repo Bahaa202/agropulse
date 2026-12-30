@@ -17,7 +17,7 @@ export default function MarketplaceView({ locale, farm, role }) {
     setCart((prev) => {
       const ex = prev.find((x) => x.sku === p.sku);
       if (ex) return prev.map((x) => (x.sku === p.sku ? { ...x, qty: x.qty + 1 } : x));
-      return [...prev, { ...p, qty: 2 }];
+      return [...prev, { ...p, qty: 1 }];
     });
   };
 

@@ -50,7 +50,7 @@ export default function PartnersPricingView({ locale, farm, visits, onPrint, onE
             <div className="bg-slate-800/70 border border-emerald-500/30 rounded-xl p-4 space-y-2 text-sm">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-emerald-400">{pricing.tier} {pricing.custom_quote ? (ar ? '(تعاقد مخصص)' : '(Custom)') : ''}</span>
-                <span className="text-xs bg-sky-500/15 text-sky-300 px-2.5 py-0.5 rounded-full">{pricing.cycle_label_ar || `${pricing.cycle_months}m`}</span>
+                <span className="text-xs bg-sky-500/15 text-sky-300 px-2.5 py-0.5 rounded-full">{ar ? (pricing.cycle_label_ar || `${pricing.cycle_months} شهور`) : (pricing.cycle_label_en || `${pricing.cycle_months}-month cycle`)}</span>
               </div>
               <div className="text-2xl font-black text-white">
                 {pricing.estimated_annual_egp.toLocaleString()} {ar ? 'ج.م / سنوياً' : 'EGP / yr'}
@@ -127,7 +127,9 @@ export default function PartnersPricingView({ locale, farm, visits, onPrint, onE
             </div>
             <div className="text-end text-slate-400">
               <div>NDVI: {v.ndvi_snapshot} · NDMI: {v.ndmi_snapshot}</div>
-              <div className="mt-1 px-2 py-0.5 inline-block rounded bg-emerald-500/15 text-emerald-300">{v.status}</div>
+              <div className="mt-1 px-2 py-0.5 inline-block rounded bg-emerald-500/15 text-emerald-300">
+                {ar ? (v.status === 'done' ? 'مكتملة' : v.status === 'scheduled' ? 'مجدولة' : v.status === 'cancelled' ? 'ملغاة' : v.status) : v.status}
+              </div>
             </div>
           </div>
         ))}

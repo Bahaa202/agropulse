@@ -350,46 +350,142 @@ export function localPricing(feddansRaw, cropId = 'olive', sharePct = 0.2) {
   };
 }
 
-export function localAiChat(question, farm, labCount = 0, locale = 'ar', documents = []) {
-  const ec = Number(farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m ?? 3.4);
-  const lab = Boolean(farm?.well_info?.lab_tested) || labCount > 0;
-  const badge = lab ? 'Lab-Calibrated' : 'Satellite Estimate';
-  const badgeAr = lab ? 'معايرة معملية' : 'تقدير ستالايت';
-  const top = localRankCrops(ec).slice(0, 3);
-  const plan = localTargetCrop(farm?.target_crop || 'olive', farm?.area_feddans || 26, ec);
-  const water = localEvaluateWater(farm?.well_info || {}, farm?.target_crop || 'olive');
-  const q = (question || '').toLowerCase();
-  const sources = ['docs/agronomy-kb/crops.json', 'geospatial-service (cached telemetry)'];
-  if (q.includes('ماء') || q.includes('بئر') || q.includes('ملوح') || q.includes('water') || q.includes('ec')) sources.push('docs/agronomy-kb/water_salinity.json');
-  if (q.includes('حش') || q.includes('حلفا') || q.includes('weed')) sources.push('docs/agronomy-kb/desert_weeds.json');
-  if (q.includes('سماد') || q.includes('تسميد') || q.includes('npk') || q.includes('حديد')) sources.push('docs/agronomy-kb/nutrients.json');
-  if (labCount > 0) sources.push(`lab_reports (${labCount} uploaded)`);
+export function localAiChat(question, farm, labCount = 0, locale = 'ar', documents = [], attachedDocs = []) {
+  const ar = locale !== 'en';
+  const q = String(question || '').trim();
+  const qLow = q.toLowerCase();
 
-  // Ground follow-up answers in actual uploaded PDF/Word/TXT file text
-  const qWords = q.split(/[\s،,.;:!?؟]+/).filter((w) => w.length >= 2);
-  const docHits = [];
-  for (const doc of documents || []) {
+  // Prioritize files attached directly to THIS message, then most recently uploaded farm docs
+  const activeDocs = (attachedDocs?.length ? attachedDocs : documents || []).filter(Boolean);
+  const primaryDoc = activeDocs.find((d) => d.detected_metrics && Object.keys(d.detected_metrics).length > 0) || activeDocs[0] || null;
+  const docMetrics = primaryDoc?.detected_metrics || {};
+
+  // Merge REAL numbers from the uploaded file OVER defaults!
+  const ec = Number(docMetrics.ec_ds_m ?? farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m ?? 3.4);
+  const ph = Number(docMetrics.ph ?? farm?.well_info?.ph ?? farm?.well_info?.estimated_ph ?? 8.1);
+  const sand = docMetrics.sand_pct !== undefined ? Number(docMetrics.sand_pct) : null;
+  const clay = docMetrics.clay_pct !== undefined ? Number(docMetrics.clay_pct) : null;
+  const lime = docMetrics.lime_pct !== undefined ? Number(docMetrics.lime_pct) : null;
+  const tds = docMetrics.tds_ppm !== undefined ? Number(docMetrics.tds_ppm) : Math.round(ec * 640);
+  const iron = docMetrics.iron_ppm !== undefined ? Number(docMetrics.iron_ppm) : null;
+  const area = Number(docMetrics.area_feddans ?? farm?.area_feddans ?? 26);
+
+  const hasDocMetrics = Object.keys(docMetrics).length > 0;
+  const lab = hasDocMetrics || Boolean(farm?.well_info?.lab_tested) || labCount > 0;
+  const badge = lab ? 'Lab-Calibrated' : 'Satellite Estimate';
+  const badgeAr = lab ? 'معايرة معملية من الملف' : 'تقدير ستالايت';
+
+  // Detect if user asks about a SPECIFIC crop
+  const cropMatch = CROPS.find((c) => {
+    const tokens = [c.id, c.name_en.toLowerCase(), c.name_ar.toLowerCase(), ...c.name_ar.split(/[\s()/]+/)].filter((x) => x.length >= 3);
+    return tokens.some((tok) => qLow.includes(tok));
+  });
+  const targetCropId = cropMatch?.id || farm?.target_crop || 'olive';
+  const ranked = localRankCrops(ec);
+  const targetCropObj = CROPS.find((c) => c.id === targetCropId) || CROPS[0];
+  const targetRanked = ranked.find((c) => c.id === targetCropId);
+  const water = localEvaluateWater({ ec_ds_m: ec, ph, lab_tested: lab }, targetCropId);
+
+  // Build dynamic amendments based strictly on ACTUAL numbers (no hardcoded assumptions!)
+  const dynamicAmendments = [];
+  if (ph >= 7.8) dynamicAmendments.push(ar ? `كبريت زراعي ميكروني (150 كجم/ف — إجمالي ${Math.round(150 * area).toLocaleString()} كجم) لخفض القلوية pH ${ph}` : `Elemental sulfur (150 kg/fed) for alkaline pH ${ph}`);
+  if (ec > 2.2 || (lime !== null && lime >= 12)) dynamicAmendments.push(ar ? `جبس زراعي نقي (1.2 طن/ف — إجمالي ${(1.2 * area).toFixed(1)} طن) لإزاحة الأملاح/الصوديوم` : `Agricultural gypsum (1.2 ton/fed) for EC ${ec} / lime`);
+  if (sand !== null && sand >= 70) dynamicAmendments.push(ar ? `كومبوست متحلل (15 م³/ف — إجمالي ${Math.round(15 * area)} م³) + هيوميك أسيد لتحسين الرمل (${sand}%)` : `Compost (15 m³/fed) + humic acid for sandy soil (${sand}%)`);
+  if (ph >= 7.6 || (iron !== null && iron < 4.5)) dynamicAmendments.push(ar ? `حديد مخلّب Fe-EDDHA 6% (2 كجم/ف — إجمالي ${(2 * area).toFixed(1)} كجم)${iron !== null ? ` لعلاج نقص الحديد (${iron} ppm)` : ''}` : `Chelated Fe-EDDHA 6% (2 kg/fed)`);
+  if (!dynamicAmendments.length) dynamicAmendments.push(ar ? 'تسميد متوازن NPK حسب عمر النبات مع الحفاظ على رطوبة معتدلة وتجنب الإفراط في الأزوت.' : 'Balanced NPK program with steady drip moisture.');
+
+  const sources = [];
+  if (activeDocs.length) activeDocs.forEach((d) => sources.push(d.file_name));
+  sources.push('docs/agronomy-kb/crops.json', 'docs/agronomy-kb/water_salinity.json');
+
+  // Extract matching quotes from actual uploaded file(s)
+  const qWords = qLow.split(/[\s،,.;:!?؟()]+/).filter((w) => w.length >= 2 && !['في', 'من', 'على', 'إلى', 'عن', 'ما', 'هل', 'هذا', 'هذه', 'ده', 'دي', 'اللي', 'و', 'أو'].includes(w));
+  const docExcerpts = [];
+  for (const doc of activeDocs) {
     if (!doc?.full_text) continue;
-    sources.push(doc.file_name);
-    const lines = doc.full_text.split(/\n+/).map((s) => s.trim()).filter((s) => s.length >= 8);
+    const lines = doc.full_text.split(/\n+/).map((s) => s.trim()).filter((s) => s.length >= 6);
     const scored = lines
       .map((line) => ({
         line,
-        score: qWords.reduce((acc, w) => acc + (line.toLowerCase().includes(w) ? 1 : 0), 0),
+        score: qWords.reduce((acc, w) => acc + (line.toLowerCase().includes(w) ? 2 : 0), 0) + (/\bEC\b|\bpH\b|TDS|sand|رمل|جير|ملوح|crop|weed|توصي|حديد|iron|olive|peanut/i.test(line) ? 0.5 : 0),
       }))
       .sort((a, b) => b.score - a.score);
-    if (scored[0] && (scored[0].score > 0 || q.includes('ملف') || q.includes('تقرير') || q.includes('لخّص') || q.includes('لخص') || q.includes('file') || q.includes('summary'))) {
-      docHits.push(`• [${doc.file_name}]: ${scored.slice(0, 2).map((x) => x.line).join(' | ').slice(0, 240)}`);
+    if (scored.length) {
+      docExcerpts.push({ file: doc.file_name, lines: scored.slice(0, 3).map((x) => x.line) });
     }
   }
 
-  const docSection = docHits.length
-    ? (locale === 'en' ? `\n\n📄 **From Your Uploaded Files:**\n${docHits.join('\n')}` : `\n\n📄 **من ملفاتك المرفوعة:**\n${docHits.join('\n')}`)
+  // Format extracted file metrics cleanly
+  const metricSummaryParts = [];
+  if (docMetrics.ec_ds_m !== undefined) metricSummaryParts.push(`EC: ${docMetrics.ec_ds_m} dS/m`);
+  if (docMetrics.ph !== undefined) metricSummaryParts.push(`pH: ${docMetrics.ph}`);
+  if (docMetrics.tds_ppm !== undefined) metricSummaryParts.push(`TDS: ${docMetrics.tds_ppm} ppm`);
+  if (docMetrics.sand_pct !== undefined) metricSummaryParts.push(ar ? `رمل: ${docMetrics.sand_pct}%` : `Sand: ${docMetrics.sand_pct}%`);
+  if (docMetrics.silt_pct !== undefined) metricSummaryParts.push(ar ? `طمي: ${docMetrics.silt_pct}%` : `Silt: ${docMetrics.silt_pct}%`);
+  if (docMetrics.clay_pct !== undefined) metricSummaryParts.push(ar ? `طين: ${docMetrics.clay_pct}%` : `Clay: ${docMetrics.clay_pct}%`);
+  if (docMetrics.lime_pct !== undefined) metricSummaryParts.push(ar ? `جير CaCO3: ${docMetrics.lime_pct}%` : `Lime: ${docMetrics.lime_pct}%`);
+  if (docMetrics.organic_matter_pct !== undefined) metricSummaryParts.push(ar ? `مادة عضوية: ${docMetrics.organic_matter_pct}%` : `OM: ${docMetrics.organic_matter_pct}%`);
+  if (docMetrics.iron_ppm !== undefined) metricSummaryParts.push(`Fe: ${docMetrics.iron_ppm} ppm`);
+  if (docMetrics.nitrogen_ppm !== undefined) metricSummaryParts.push(`N: ${docMetrics.nitrogen_ppm} ppm`);
+  if (docMetrics.phosphorus_ppm !== undefined) metricSummaryParts.push(`P: ${docMetrics.phosphorus_ppm} ppm`);
+  if (docMetrics.potassium_ppm !== undefined) metricSummaryParts.push(`K: ${docMetrics.potassium_ppm} ppm`);
+  if (docMetrics.area_feddans !== undefined) metricSummaryParts.push(ar ? `المساحة: ${docMetrics.area_feddans} فدان` : `Area: ${docMetrics.area_feddans} feddans`);
+
+  const top3 = ranked.slice(0, 3);
+  const verdictIcon = water.compatibility_score >= 70 ? '✅' : water.compatibility_score >= 45 ? '⚠️' : '❌';
+
+  if (!ar) {
+    const header = primaryDoc
+      ? `📄 **Analysis Grounded in ${primaryDoc.file_name}** (${area} feddans)`
+      : `📊 **Grounded Analysis — ${farm?.name || 'Active Parcel'}** (${area} feddans)`;
+    const mBlock = metricSummaryParts.length ? `\n• **Extracted Values:** ${metricSummaryParts.join(' · ')}` : '';
+    const cropLine = cropMatch
+      ? `\n• **${targetCropObj.name_en} Verdict:** ${verdictIcon} ${water.compatibility_score}% compatible at EC ${ec} dS/m (max ${targetCropObj.max_ec}) — Suitability ${targetRanked?.score ?? '-'}%`
+      : `\n• **Top Ranked Crops (at EC ${ec} dS/m):** ${top3.map((c) => `${c.name_en} (${c.score}%)`).join(', ')}`;
+    const excerptBlock = docExcerpts.length
+      ? `\n\n📝 **Matched Content from File:**\n${docExcerpts.map((e) => `• [${e.file}]: ${e.lines.join(' | ').slice(0, 260)}`).join('\n')}`
+      : '';
+    return {
+      answer: `${header}${mBlock}${cropLine}\n• **Groundwater Check:** EC \`${ec} dS/m\` (~${tds} ppm), pH \`${ph}\`, Leaching Fraction \`${water.leaching_fraction_pct}%\`.\n• **Recommended Actions:**\n${dynamicAmendments.map((a) => `  - ${a}`).join('\n')}${excerptBlock}`,
+      mode: 'rule_fallback',
+      confidence_badge: badge,
+      confidence_badge_ar: badgeAr,
+      sources: [...new Set(sources)],
+    };
+  }
+
+  const header = primaryDoc
+    ? `📄 **تحليل مبني مباشرةً على بيانات ملف ${primaryDoc.file_name}** (${area} فدان)`
+    : `📊 **تحليل مبني على بيانات ${farm?.name_ar || SINAI_FARM.name_ar}** (${area} فدان)`;
+
+  const mBlock = metricSummaryParts.length
+    ? `\n\n🔬 **القيم الفعلية المستخرجة من الملف:**\n• ${metricSummaryParts.join(' · ')}`
+    : primaryDoc?.warning === 'scanned_pdf'
+    ? '\n\n⚠️ **ملاحظة:** الملف PDF ممسوح ضوئياً (صور بلا نص قابل للنسخ)، لذلك لم تُستخرج أرقام مباشرة — أدخل القيم يدوياً أو ارفع نسخة نصية.'
     : '';
 
-  const answer = locale === 'en'
-    ? `[${badge} · Deterministic Rule Engine]\nParcel: ${farm?.name || 'Sinai 26 Feddans'} (${farm?.area_feddans || 26} feddans)\n• Top Year-1 crops: ${top.map((c) => `${c.name_en} (${c.score}%)`).join(', ')}\n• Water compatibility: EC ${ec} dS/m — Score ${water.compatibility_score}/100 (Leaching ${water.leaching_fraction_pct}%)\n• Soil plan: Sulfur 150 kg/fed + Gypsum 1.2 ton/fed + Compost 15 m³/fed + Fe-EDDHA 2 kg/fed\n• Priority weeds: Halfa grass, Purple nutsedge, Camelthorn${docSection}`
-    : `📊 **إجابة مُستندة إلى بيانات المزرعة (${badgeAr} — محرك القواعد المحلي):**\n• **الأرض:** ${farm?.name_ar || SINAI_FARM.name_ar} (${farm?.area_feddans || 26} فدان) — المحصول المستهدف: **${plan.name_ar}**.\n• **أفضل محاصيل السنة الأولى:** ${top.map((c) => `${c.name_ar} (${c.score}%)`).join('، ')}.\n• **مياه البئر:** ملوحة \`${ec} dS/m\` — **${water.compatibility_ar}** (معامل غسيل \`${water.leaching_fraction_pct}%\`). ${lab ? '✅ معايرة معملية مفعّلة.' : '⚠️ البئر غير محلل معملياً — ارفع عينة لرفع الدقة.'}\n• **تعديل التربة والتسميد:** كبريت زراعي 150 كجم/ف + جبس زراعي 1.2 طن/ف + كومبوست وهيوميك + حديد Fe-EDDHA 6%.\n• **الحشائش الغازية:** الحلفا، السعد، والعاقول — حرث شمسي وعزيق مبكر ورش موضعي حول الأشجار.${docSection}`;
+  const cropLine = cropMatch
+    ? `\n\n🎯 **تقييم محصول «${targetCropObj.name_ar}» حسب بياناتك:**\n• ${verdictIcon} التوافق المائي: **${water.compatibility_score}%** (${water.compatibility_ar}) — لأن الحد الأقصى للمحصول \`${targetCropObj.max_ec} dS/m\` والملوحة لديك \`${ec} dS/m\`.\n• درجة الملاءمة الإجمالية: **${targetRanked?.score ?? '-'}%** (${targetRanked?.class_ar ?? ''}).`
+    : `\n\n🌱 **أنسب 3 محاصيل حسب بيانات ${primaryDoc ? 'الملف' : 'المزرعة'} (EC ${ec} dS/m):**\n• ${top3.map((c) => `**${c.name_ar}** (${c.score}%)`).join(' · ')}`;
 
-  return { answer, mode: 'rule_fallback', confidence_badge: badge, confidence_badge_ar: badgeAr, sources: [...new Set(sources)] };
+  const waterLine = `\n\n💧 **تشخيص المياه والتربة:**\n• الملوحة: \`${ec} dS/m\` (~${tds} ppm TDS) · الحموضة: \`pH ${ph}\`${sand !== null ? ` · رمل: \`${sand}%\`` : ''}${clay !== null ? ` · طين: \`${clay}%\`` : ''}${lime !== null ? ` · جير: \`${lime}%\`` : ''}\n• معامل الغسيل المطلوب فوق الري: \`${water.leaching_fraction_pct}%\` (تقسيم الري لنبضات قصيرة فجراً ومساءً).`;
+
+  const actionBlock = `\n\n🛠️ **خطة العمل والتوصيات المخصّصة لبياناتك:**\n${dynamicAmendments.map((a) => `• ${a}`).join('\n')}`;
+
+  const excerptBlock = docExcerpts.length
+    ? `\n\n📌 **مقتطفات مباشرة من محتوى الملف مرتبطة برسالتك:**\n${docExcerpts.map((e) => `• **[${e.file}]:** ${e.lines.join(' | ').slice(0, 280)}`).join('\n')}`
+    : '';
+
+  const weedMentioned = primaryDoc?.weeds_mentioned || [];
+  const weedLine = weedMentioned.length
+    ? `\n\n🌿 **الحشائش المرصودة في الملف:** ${weedMentioned.join('، ')} — ابدأ بالعزيق الميكانيكي والرش الموضعي المحمي حول الأشجار.`
+    : '';
+
+  return {
+    answer: `${header}${mBlock}${cropLine}${waterLine}${actionBlock}${weedLine}${excerptBlock}`,
+    mode: 'rule_fallback',
+    confidence_badge: badge,
+    confidence_badge_ar: badgeAr,
+    sources: [...new Set(sources)],
+  };
 }

@@ -296,7 +296,7 @@ export default function App() {
       </section>
 
       {/* Global Floating Voice-Enabled Madar AI Assistant (auto-jumps map if coordinates pasted!) */}
-      {farm && (
+      {farm && tab !== 'ai' && (
         <FloatingMadarAssistant
           locale={locale}
           farm={farm}

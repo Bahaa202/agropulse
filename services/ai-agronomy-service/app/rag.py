@@ -35,7 +35,14 @@ def answer_grounded_chat(question, context, locale="ar"):
     well = farm.get("well_info") or {}
     crop_id = farm.get("target_crop") or "olive"
     area = float(farm.get("area_feddans") or 26.0)
-    is_lab_calibrated = bool(well.get("lab_tested")) or len(lab_reports) > 0
+    documents = context.get("attached_documents") or context.get("documents") or []
+    primary_doc = documents[0] if documents else None
+    doc_metrics = (primary_doc or {}).get("detected_metrics") or {}
+    doc_excerpt = "\n".join(
+        f"[{d.get('file_name', 'file')}]: {str(d.get('full_text') or '')[:1200]}"
+        for d in documents[:3] if d.get("full_text")
+    )
+    is_lab_calibrated = bool(well.get("lab_tested")) or len(lab_reports) > 0 or bool(doc_metrics)
     badge = "Lab-Calibrated" if is_lab_calibrated else "Satellite Estimate"
     badge_ar = "معايرة معملية" if is_lab_calibrated else "تقدير ستالايت"
 
@@ -44,6 +51,9 @@ def answer_grounded_chat(question, context, locale="ar"):
         sources.append("geospatial-service (live/cached telemetry)")
     if lab_reports:
         sources.append(f"lab_reports ({len(lab_reports)} uploaded)")
+    for d in documents[:3]:
+        if d.get("file_name"):
+            sources.append(d["file_name"])
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
@@ -52,11 +62,13 @@ def answer_grounded_chat(question, context, locale="ar"):
         prompt = (
             "You are Madar (مدار), an Egyptian desert reclamation & GIS agronomic AI advisor.\n"
             "STRICT ANTI-HALLUCINATION RULES:\n"
-            "- Only cite numbers present in the provided context or KB.\n"
+            "- Only cite numbers present in the provided context, uploaded documents, or KB.\n"
             "- Clearly state if well water is NOT lab-tested.\n"
             f"- Respond concisely in {'Arabic' if locale == 'ar' else 'English'}.\n\n"
             f"FARM CONTEXT: name={farm.get('name_ar', 'Sinai Farm')}, area={area} feddans, crop={crop_id}, well={well}\n"
             f"TELEMETRY: {telemetry.get('vegetation', {}).get('ndvi_mean')}, moisture={telemetry.get('soil_moisture', {}).get('sm_0_7_pct')}%\n"
+            f"UPLOADED FILE METRICS: {doc_metrics}\n"
+            f"UPLOADED FILE CONTENT:\n{doc_excerpt}\n"
             f"RETRIEVED KB:\n{kb_text}\n\n"
             f"USER QUESTION: {question}"
         )
@@ -78,12 +90,18 @@ def answer_grounded_chat(question, context, locale="ar"):
         except Exception:
             pass
 
-    # Deterministic rule-based grounded fallback
-    soil_sample = {"ph": 8.1, "sand_pct": 74, "clay_pct": 12, "soc_g_kg": 3.5, "lime_pct": 14}
-    ec = well.get("ec_ds_m", well.get("estimated_ec_ds_m", 3.4))
+    # Deterministic rule-based grounded fallback using uploaded file metrics if available
+    soil_sample = {
+        "ph": doc_metrics.get("ph", 8.1),
+        "sand_pct": doc_metrics.get("sand_pct", 74),
+        "clay_pct": doc_metrics.get("clay_pct", 12),
+        "soc_g_kg": doc_metrics.get("organic_matter_pct", 3.5),
+        "lime_pct": doc_metrics.get("lime_pct", 14),
+    }
+    ec = doc_metrics.get("ec_ds_m", well.get("ec_ds_m", well.get("estimated_ec_ds_m", 3.4)))
     top_crops = rank_crops_for_soil(soil_sample, water_ec=ec)[:3]
-    plan = target_crop_conditioning(crop_id, soil_sample, water_ec=ec, area_feddans=area)
-    water = evaluate_water(well, crop_id=crop_id)
+    plan = target_crop_conditioning(crop_id, soil_sample, water_ec=ec, area_feddans=doc_metrics.get("area_feddans", area))
+    water = evaluate_water({**well, **doc_metrics, "lab_tested": is_lab_calibrated}, crop_id=crop_id)
     weeds = weed_control_guide(crop_id)[:2]
 
     if locale == "en":

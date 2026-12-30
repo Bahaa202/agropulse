@@ -1,4 +1,4 @@
-// High-efficiency client-side Import (PDF via pdfjs-dist, Word .docx via mammoth, legacy .doc, TXT/CSV/JSON)
+// High-efficiency client-side Import (PDF via pdfjs-dist, Word .docx via mammoth, legacy .doc, JSON, TXT, CSV)
 // + Deep Agronomic Analysis + Export (PDF print, Word .doc RTL, UTF-8 .txt) for Madar (مدار)
 import { parseCoordinatesInput } from './coordinates';
 
@@ -13,6 +13,87 @@ function cleanExtractedText(raw) {
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+function flattenJsonToEntries(obj, prefix = '', out = []) {
+  if (obj === null || obj === undefined) return out;
+  if (Array.isArray(obj)) {
+    obj.slice(0, 60).forEach((item, idx) => flattenJsonToEntries(item, prefix ? `${prefix}[${idx}]` : `[${idx}]`, out));
+    return out;
+  }
+  if (typeof obj === 'object') {
+    for (const [k, v] of Object.entries(obj)) {
+      const next = prefix ? `${prefix}.${k}` : k;
+      if (v !== null && typeof v === 'object') flattenJsonToEntries(v, next, out);
+      else out.push([next, v]);
+    }
+    return out;
+  }
+  out.push([prefix || 'value', obj]);
+  return out;
+}
+
+function extractMetricsFromJson(obj) {
+  const entries = flattenJsonToEntries(obj);
+  const metrics = {};
+  const textLines = [];
+  let lat = null;
+  let lng = null;
+
+  for (const [path, val] of entries) {
+    textLines.push(`${path}: ${val}`);
+    const key = path.split('.').pop().toLowerCase();
+    const num = typeof val === 'number' ? val : Number(normalizeDigits(String(val)).match(/-?\d+(?:\.\d+)?/)?.[0]);
+    if (!Number.isFinite(num)) continue;
+
+    if ((key === 'ec' || key === 'ec_ds_m' || key === 'water_ec' || key === 'soil_ec' || key === 'salinity' || key.includes('ec_')) && num > 0) {
+      let ec = num;
+      if (ec > 25 && (key.includes('us') || key.includes('micro') || ec > 100)) ec = Number((ec / 1000).toFixed(2));
+      if (ec > 0 && ec <= 30 && metrics.ec_ds_m === undefined) metrics.ec_ds_m = ec;
+    } else if ((key === 'ph' || key === 'water_ph' || key === 'soil_ph' || key.endsWith('_ph')) && num >= 3 && num <= 12 && metrics.ph === undefined) {
+      metrics.ph = num;
+    } else if ((key === 'tds' || key === 'tds_ppm') && num >= 20 && num <= 40000 && metrics.tds_ppm === undefined) {
+      metrics.tds_ppm = Math.round(num);
+    } else if ((key === 'sand' || key === 'sand_pct') && num >= 0 && num <= 100 && metrics.sand_pct === undefined) {
+      metrics.sand_pct = num;
+    } else if ((key === 'silt' || key === 'silt_pct') && num >= 0 && num <= 100 && metrics.silt_pct === undefined) {
+      metrics.silt_pct = num;
+    } else if ((key === 'clay' || key === 'clay_pct') && num >= 0 && num <= 100 && metrics.clay_pct === undefined) {
+      metrics.clay_pct = num;
+    } else if ((key === 'lime' || key === 'lime_pct' || key === 'caco3' || key === 'caco3_pct') && num >= 0 && num <= 80 && metrics.lime_pct === undefined) {
+      metrics.lime_pct = num;
+    } else if ((key === 'om' || key === 'om_pct' || key === 'organic_matter' || key === 'organic_matter_pct' || key === 'soc' || key === 'soc_g_kg') && num >= 0 && num <= 50 && metrics.organic_matter_pct === undefined) {
+      metrics.organic_matter_pct = num;
+    } else if ((key === 'sar') && num >= 0 && num <= 80 && metrics.sar === undefined) {
+      metrics.sar = num;
+    } else if ((key === 'na' || key === 'sodium' || key === 'sodium_meq_l') && num >= 0 && num <= 500 && metrics.sodium_meq_l === undefined) {
+      metrics.sodium_meq_l = num;
+    } else if ((key === 'cl' || key === 'chloride' || key === 'chloride_meq_l') && num >= 0 && num <= 500 && metrics.chloride_meq_l === undefined) {
+      metrics.chloride_meq_l = num;
+    } else if ((key === 'b' || key === 'boron' || key === 'boron_ppm') && num >= 0 && num <= 20 && metrics.boron_ppm === undefined) {
+      metrics.boron_ppm = num;
+    } else if ((key === 'n' || key === 'nitrogen' || key === 'nitrogen_ppm') && num >= 0 && num <= 2000 && metrics.nitrogen_ppm === undefined) {
+      metrics.nitrogen_ppm = num;
+    } else if ((key === 'p' || key === 'p2o5' || key === 'phosphorus' || key === 'phosphorus_ppm') && num >= 0 && num <= 1000 && metrics.phosphorus_ppm === undefined) {
+      metrics.phosphorus_ppm = num;
+    } else if ((key === 'k' || key === 'k2o' || key === 'potassium' || key === 'potassium_ppm') && num >= 0 && num <= 3000 && metrics.potassium_ppm === undefined) {
+      metrics.potassium_ppm = num;
+    } else if ((key === 'fe' || key === 'iron' || key === 'iron_ppm') && num >= 0 && num <= 200 && metrics.iron_ppm === undefined) {
+      metrics.iron_ppm = num;
+    } else if ((key === 'area' || key === 'area_feddans' || key === 'feddans') && num >= 0.5 && num <= 50000 && metrics.area_feddans === undefined) {
+      metrics.area_feddans = num;
+    } else if ((key === 'lat' || key === 'latitude' || key === 'center_lat') && num >= -90 && num <= 90) {
+      lat = num;
+    } else if ((key === 'lng' || key === 'lon' || key === 'longitude' || key === 'center_lng') && num >= -180 && num <= 180) {
+      lng = num;
+    }
+  }
+
+  return {
+    metrics,
+    text: textLines.join('\n'),
+    coords: lat !== null && lng !== null ? parseCoordinatesInput(`${lat}, ${lng}`) : null,
+  };
 }
 
 async function extractPdfText(arrayBuffer) {
@@ -73,19 +154,6 @@ async function extractDocxText(arrayBuffer) {
 
 function extractLegacyDocText(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
-  // Try UTF-16LE runs (common in Microsoft Word 97-2003 .doc for Arabic & English)
-  const utf16 = new TextDecoder('utf-16le', { fatal: false }).decode(bytes);
-  const utf16Matches = utf16.match(/[\u0600-\u06FFa-zA-Z0-9.,:%°/\-()\s]{10,}/g) || [];
-  const utf16Text = utf16Matches
-    .map((s) => s.trim())
-    .filter((s) => /[A-Za-z\u0600-\u06FF]{3,}/.test(s) && !/^(Root Entry|WordDocument|CompObj|SummaryInformation)/i.test(s))
-    .join('\n');
-
-  if (utf16Text.length >= 60) {
-    return { text: cleanExtractedText(utf16Text), parser: 'legacy-doc-utf16' };
-  }
-
-  // Fallback to UTF-8 / HTML-saved .doc files (e.g., files exported by Madar or Word HTML)
   const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
   if (/<html|<body|<table/i.test(utf8)) {
     const stripped = utf8
@@ -97,6 +165,13 @@ function extractLegacyDocText(arrayBuffer) {
       .replace(/&amp;/g, '&');
     return { text: cleanExtractedText(stripped), parser: 'word-html-doc' };
   }
+  const utf16 = new TextDecoder('utf-16le', { fatal: false }).decode(bytes);
+  const utf16Matches = utf16.match(/[\u0600-\u06FFa-zA-Z0-9.,:%°/\-()\s]{10,}/g) || [];
+  const utf16Text = utf16Matches
+    .map((s) => s.trim())
+    .filter((s) => /[A-Za-z\u0600-\u06FF]{3,}/.test(s) && !/^(Root Entry|WordDocument|CompObj|SummaryInformation)/i.test(s))
+    .join('\n');
+  if (utf16Text.length >= 60) return { text: cleanExtractedText(utf16Text), parser: 'legacy-doc-utf16' };
 
   const asciiMatches = utf8.match(/[\u0600-\u06FFa-zA-Z0-9.,:%°/\-()\s]{10,}/g) || [];
   return { text: cleanExtractedText(asciiMatches.join('\n')), parser: 'legacy-doc-utf8' };
@@ -121,8 +196,7 @@ export function extractAgronomicMetrics(text) {
     return m ? Number(m[1]) : null;
   };
 
-  // EC (auto-convert µS/cm > 25 to dS/m)
-  let ec = numAfter(/(?:\bEC\b|الملوحة|التوصيل\s*الكهربائي|electrical\s*conductivity)[^\d]{0,18}(\d+(?:\.\d+)?)/i);
+  let ec = numAfter(/(?:\bEC\b|ec_ds_m|salinity|ملوحة\s*المياه|الملوحة|التوصيل\s*الكهربائي|electrical\s*conductivity)[^\d]{0,18}(\d+(?:\.\d+)?)/i);
   if (ec !== null && ec > 0) {
     if (ec > 25 && /(?:us|µs|micro|ميكرو)/i.test(norm)) ec = Number((ec / 1000).toFixed(2));
     else if (ec > 100) ec = Number((ec / 1000).toFixed(2));
@@ -135,16 +209,16 @@ export function extractAgronomicMetrics(text) {
   const tds = numAfter(/(?:\bTDS\b|الأملاح\s*الذائبة|إجمالي\s*الأملاح)[^\d]{0,18}(\d+(?:\.\d+)?)/i);
   if (tds !== null && tds >= 20 && tds <= 40000) metrics.tds_ppm = Math.round(tds);
 
-  const sand = numAfter(/(?:\bsand\b|نسبة\s*الرمل|رمل)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
+  const sand = numAfter(/(?:\bsand\b|sand_pct|نسبة\s*الرمل|رمل)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
   if (sand !== null && sand >= 0 && sand <= 100) metrics.sand_pct = sand;
 
-  const silt = numAfter(/(?:\bsilt\b|طمى|طمي|غرين)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
+  const silt = numAfter(/(?:\bsilt\b|silt_pct|طمى|طمي|غرين)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
   if (silt !== null && silt >= 0 && silt <= 100) metrics.silt_pct = silt;
 
-  const clay = numAfter(/(?:\bclay\b|طين)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
+  const clay = numAfter(/(?:\bclay\b|clay_pct|طين)[^\d]{0,16}(\d+(?:\.\d+)?)\s*%?/i);
   if (clay !== null && clay >= 0 && clay <= 100) metrics.clay_pct = clay;
 
-  const lime = numAfter(/(?:CaCO3|lime|كربونات\s*الكالسيوم|الجير\s*النشط|جير)[^\d]{0,18}(\d+(?:\.\d+)?)\s*%?/i);
+  const lime = numAfter(/(?:CaCO3|lime|lime_pct|كربونات\s*الكالسيوم|الجير\s*النشط|جير)[^\d]{0,18}(\d+(?:\.\d+)?)\s*%?/i);
   if (lime !== null && lime >= 0 && lime <= 80) metrics.lime_pct = lime;
 
   const om = numAfter(/(?:\bOM\b|organic\s*matter|SOC|المادة\s*العضوية|كربون\s*عضوي)[^\d]{0,18}(\d+(?:\.\d+)?)/i);
@@ -210,9 +284,24 @@ export async function parseDocumentFile(file) {
   let pageCount = null;
   let parser = 'text';
   let warning = null;
+  let jsonMetrics = {};
+  let jsonCoords = null;
 
   try {
-    if (['txt', 'csv', 'json', 'md'].includes(ext)) {
+    if (ext === 'json') {
+      const rawJson = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(arrayBuffer));
+      try {
+        const obj = JSON.parse(rawJson);
+        const res = extractMetricsFromJson(obj);
+        jsonMetrics = res.metrics;
+        jsonCoords = res.coords;
+        extractedText = res.text;
+        parser = 'json-structured';
+      } catch {
+        extractedText = cleanExtractedText(rawJson);
+        parser = 'json-text';
+      }
+    } else if (['txt', 'csv', 'md'].includes(ext)) {
       extractedText = cleanExtractedText(new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(arrayBuffer)));
       parser = ext;
     } else if (ext === 'pdf' || isPdfBuffer(arrayBuffer)) {
@@ -220,9 +309,7 @@ export async function parseDocumentFile(file) {
       extractedText = pdfRes.text;
       pageCount = pdfRes.pageCount;
       parser = pdfRes.parser;
-      if (extractedText.length < 25) {
-        warning = 'scanned_pdf';
-      }
+      if (extractedText.length < 25) warning = 'scanned_pdf';
     } else if (ext === 'docx' || isZipBuffer(arrayBuffer)) {
       const docxRes = await extractDocxText(arrayBuffer);
       extractedText = docxRes.text;
@@ -237,8 +324,7 @@ export async function parseDocumentFile(file) {
       extractedText = cleanExtractedText(new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(arrayBuffer)));
       parser = 'fallback-text';
     }
-  } catch (err) {
-    // Graceful fallback: never crash with a hard dead-end error!
+  } catch {
     parser = 'graceful-fallback';
     warning = 'partial_extract';
     try {
@@ -251,8 +337,9 @@ export async function parseDocumentFile(file) {
   }
 
   const normalized = normalizeDigits(extractedText);
-  const metrics = extractAgronomicMetrics(normalized);
-  const coords = parseCoordinatesInput(normalized);
+  const textMetrics = extractAgronomicMetrics(normalized);
+  const metrics = { ...textMetrics, ...jsonMetrics };
+  const coords = jsonCoords || parseCoordinatesInput(normalized);
   const cropsMentioned = CROP_KEYWORDS.filter((c) => c.re.test(normalized)).map((c) => c.label_ar);
   const weedsMentioned = WEED_KEYWORDS.filter((w) => w.re.test(normalized)).map((w) => w.label_ar);
   const words = extractedText ? extractedText.split(/\s+/).filter(Boolean).length : 0;
@@ -270,8 +357,8 @@ export async function parseDocumentFile(file) {
     page_count: pageCount,
     word_count: words,
     warning,
-    extracted_preview: extractedText.slice(0, 500),
-    full_text: extractedText.slice(0, 25000),
+    extracted_preview: extractedText.slice(0, 600),
+    full_text: extractedText.slice(0, 30000),
     detected_metrics: metrics,
     detected_coords: coords,
     crops_mentioned: cropsMentioned,
@@ -351,10 +438,10 @@ export function buildDocumentAnalysisReport(doc, locale = 'ar') {
   }
 
   if (!findings.length && doc.word_count > 0) {
-    findings.push(ar ? `تم استخراج ${doc.word_count} كلمة بنجاح${doc.page_count ? ` من ${doc.page_count} صفحة` : ''}. يمكنك طرح أي سؤال مباشر حول محتوى الملف الآن!` : `Extracted ${doc.word_count} words cleanly. Ask any follow-up question about this file!`);
+    findings.push(ar ? `تم استخراج ${doc.word_count} كلمة بنجاح${doc.page_count ? ` من ${doc.page_count} صفحة` : ''}.` : `Extracted ${doc.word_count} words cleanly.`);
   }
   if (!actions.length) {
-    actions.push(ar ? 'اسأل المساعد الآن: "لخّص أهم التوصيات في الملف" أو "ما هي المشاكل الحرجة المذكورة؟".' : 'Ask the assistant to summarize key points or action items from this document.');
+    actions.push(ar ? 'اسأل المساعد الآن بأي سؤال مخصص عن محتوى الملف.' : 'Ask the assistant any question about this document.');
   }
 
   const quality = doc.warning === 'scanned_pdf'
@@ -366,39 +453,6 @@ export function buildDocumentAnalysisReport(doc, locale = 'ar') {
     : { id: 'partial', label_ar: 'استخلاص جزئي', label_en: 'Partial Extract', color: 'amber' };
 
   return { quality, findings, actions };
-}
-
-export function retrieveDocSnippets(question, documents = [], maxSnippets = 4) {
-  if (!documents?.length) return [];
-  const qWords = normalizeDigits(question)
-    .toLowerCase()
-    .split(/[\s،,.;:!?؟]+/)
-    .filter((w) => w.length >= 2);
-  const hits = [];
-
-  for (const doc of documents) {
-    if (!doc.full_text) continue;
-    const chunks = doc.full_text
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 8);
-
-    const scored = chunks.map((chunk) => {
-      const low = chunk.toLowerCase();
-      let score = 0;
-      for (const w of qWords) {
-        if (low.includes(w)) score += 1;
-      }
-      if (/\bEC\b|\bpH\b|TDS|رمل|ملوح|جير|توصي|حلفا|زيتون|سوداني/i.test(chunk)) score += 0.3;
-      return { chunk, score, file_name: doc.file_name };
-    });
-
-    scored.sort((a, b) => b.score - a.score);
-    for (const s of scored.slice(0, 2)) {
-      hits.push(s);
-    }
-  }
-  return hits.slice(0, maxSnippets);
 }
 
 export function buildReportText({ farm, telemetry, targetPlan, waterResult, locale = 'ar' }) {

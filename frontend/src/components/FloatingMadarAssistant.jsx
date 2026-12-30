@@ -31,51 +31,56 @@ const QUICK_GOALS = {
   ],
 };
 
-function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiResponse, ar }) {
+function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiResponse, ar, attachedDocs = [] }) {
   const zones = telemetry?.soil_zones || [];
   const worst = [...zones].sort((a, b) => (a.health_metrics?.ndvi ?? 1) - (b.health_metrics?.ndvi ?? 1))[0];
   const ndvi = telemetry?.vegetation?.ndvi_mean ?? 0.24;
   const ndmi = telemetry?.vegetation?.ndmi_mean ?? -0.09;
   const sm = telemetry?.soil_moisture?.sm_0_7_pct ?? 14.2;
-  const ec = Number(farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m ?? 3.4);
-  const ph = Number(farm?.well_info?.ph ?? farm?.well_info?.estimated_ph ?? 8.1);
-  const lab = Boolean(farm?.well_info?.lab_tested) || (labReports?.length || 0) > 0;
+  const primaryDoc = attachedDocs.find((d) => d?.detected_metrics && Object.keys(d.detected_metrics).length > 0) || attachedDocs[0] || null;
+  const docMetrics = primaryDoc?.detected_metrics || {};
+  const hasDocMetrics = Object.keys(docMetrics).length > 0;
+  const ec = Number(docMetrics.ec_ds_m ?? farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m ?? 3.4);
+  const ph = Number(docMetrics.ph ?? farm?.well_info?.ph ?? farm?.well_info?.estimated_ph ?? 8.1);
+  const area = Number(docMetrics.area_feddans ?? farm?.area_feddans ?? 26);
+  const lab = hasDocMetrics || Boolean(farm?.well_info?.lab_tested) || (labReports?.length || 0) > 0;
   const lower = (note || '').toLowerCase();
   const isWeed = lower.includes('حلفا') || lower.includes('حش') || lower.includes('عاقول') || lower.includes('سعد') || lower.includes('weed');
   const isWater = lower.includes('بئر') || lower.includes('ماء') || lower.includes('مياه') || lower.includes('ملوح') || lower.includes('water') || lower.includes('ec');
   const isYellow = lower.includes('اصفرار') || lower.includes('حديد') || lower.includes('جيري') || lower.includes('yellow') || lower.includes('د');
 
-  const segNoteAr =
-    segment === 'agronomist'
-      ? `تحليل تقني: NDVI=${ndvi} · NDMI=${ndmi} · رطوبة=${sm}% · EC≈${ec} dS/m · pH≈${ph} · أسوأ قطاع: ${worst?.label_ar || 'القطاع ب'}`
-      : segment === 'supplier'
-      ? `فرصة توريد لـ ${farm?.area_feddans || 26} فدان: كبريت زراعي + جبس + حديد Fe-EDDHA + هيوميك + مبيد حشائش اختياري`
-      : segment === 'partner'
-      ? `ملخص قرار للمحفظة: الأرض تُظهر تبايناً عالياً يستدعي أولوية تدخل في ${worst?.label_ar || 'القطاع ب'} لحماية عائد الاستثمار.`
-      : `خلاصة بسيطة لأرضك: جزء من الأرض سليم والجزء الأضعف هو **${worst?.label_ar || 'القطاع ب'}** ويحتاج معالجة محددة بدل الصرف العشوائي.`;
+  const segNoteAr = primaryDoc
+    ? `مرتبط ببيانات ملف **${primaryDoc.file_name}** (${area} فدان) · EC=${ec} dS/m · pH=${ph}`
+    : segment === 'agronomist'
+    ? `تحليل تقني: NDVI=${ndvi} · NDMI=${ndmi} · رطوبة=${sm}% · EC≈${ec} dS/m · pH≈${ph} · أسوأ قطاع: ${worst?.label_ar || 'القطاع ب'}`
+    : segment === 'supplier'
+    ? `فرصة توريد لـ ${area} فدان: كبريت زراعي + جبس + حديد Fe-EDDHA + هيوميك + مبيد حشائش اختياري`
+    : segment === 'partner'
+    ? `ملخص قرار للمحفظة: الأرض تُظهر تبايناً عالياً يستدعي أولوية تدخل في ${worst?.label_ar || 'القطاع ب'} لحماية عائد الاستثمار.`
+    : `خلاصة بسيطة لأرضك: جزء من الأرض سليم والجزء الأضعف هو **${worst?.label_ar || 'القطاع ب'}** ويحتاج معالجة محددة بدل الصرف العشوائي.`;
 
   const diagnosis = ar
     ? `${segNoteAr}. بناءً على الإحداثيات (${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E) وقراءة القمر الصناعي الأخيرة (${telemetry?.scene?.scene_date || '2026-12-22'})، السبب الأساسي هو ${
         isWeed
           ? 'منافسة الحشائش الصحراوية الغازية (الحلفا/العاقول) للشتلات على المياه مع احتمال تسريب موضعي بالشبكة.'
           : isWater
-          ? `ارتفاع ملوحة البئر التقديرية (${ec} dS/m) وقلوية المياه (pH ${ph}) دون معايرة معملية مؤكدة.`
+          ? `ارتفاع ملوحة البئر (${ec} dS/m) وقلوية المياه (pH ${ph})${hasDocMetrics ? ' كما ورد في الملف المرفق' : ' دون معايرة معملية مؤكدة'}.`
           : isYellow
-          ? 'ارتفاع نسبة الجير النشط والقلوية في القطاع د مما يثبت الحديد والفوسفور ويسبب الاصفرار.'
+          ? 'ارتفاع نسبة الجير النشط والقلوية مما يثبت الحديد والفوسفور ويسبب الاصفرار.'
           : 'تباين حاد في قوام التربة (رمل خشن سريع الصرف) مع ملوحة مياه فوق المثالي للمحاصيل الحساسة.'
       }`
-    : `Based on coordinates (${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E) and Sentinel-2 NDVI ${ndvi} / NDMI ${ndmi}, primary stress centers around ${worst?.label || 'Zone B'} (EC ${ec} dS/m, pH ${ph}).`;
+    : `${primaryDoc ? `Grounded in ${primaryDoc.file_name} (${area} feddans). ` : ''}Based on coordinates (${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E) and Sentinel-2 NDVI ${ndvi} / NDMI ${ndmi}, primary stress centers around ${worst?.label || 'Zone B'} (EC ${ec} dS/m, pH ${ph}).`;
 
   const stepsAr = isWeed
     ? [
-        'تحديد بؤر الحلفا والعاقول بالقطاع ج وفحص شبكة التنقيط لمنع التسريب الموضعي.',
+        'تحديد بؤر الحلفا والعاقول وفحص شبكة التنقيط لمنع التسريب الموضعي.',
         'حرث/تقطيع ميكانيكي للريزومات وتعريضها للشمس قبل الزراعة أو التوسع.',
         'رش موضعي محمي بمبيد اختياري للحشائش الرفيعة حول الأشجار دون رياح.',
         'إعادة تصوير ومراجعة مؤشر NDVI بعد 21 يوماً لقياس تراجع البقعة.',
       ]
     : isYellow
     ? [
-        'إضافة كبريت زراعي ميكروني (150 كجم/فدان) + جبس زراعي (1.2 طن/فدان) في القطاع د.',
+        'إضافة كبريت زراعي ميكروني (150 كجم/فدان) + جبس زراعي (1.2 طن/فدان).',
         'حقن حديد مخلّب Fe-EDDHA 6% (2 كجم/فدان) لأن الصورة العادية لا تُمتص فوق pH 7.5.',
         'حقن حمض فوسفوريك معاير في مياه الري لخفض pH حول الجذور إلى 6.5.',
         'مقارنة اللون الأخضر ومؤشر EVI/NDVI بعد 3 أسابيع لتأكيد التعافي.',
@@ -113,11 +118,13 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
     coords: `${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E`,
     segment,
     user_note: note,
-    confidence_ar: lab ? 'معايرة معملية' : 'تقدير ستالايت',
-    confidence_en: lab ? 'Lab-Calibrated' : 'Satellite Estimate',
+    attached_files: attachedDocs.map((d) => d.file_name),
+    confidence_ar: hasDocMetrics ? 'معايرة معملية من الملف' : lab ? 'معايرة معملية' : 'تقدير ستالايت',
+    confidence_en: hasDocMetrics ? 'File-Calibrated' : lab ? 'Lab-Calibrated' : 'Satellite Estimate',
     ndvi,
     ndmi,
     ec,
+    ph,
     diagnosis,
     recommendations: recs,
     steps: (ar ? stepsAr : stepsEn).map((text, idx) => ({ id: idx, text, done: false })),
@@ -146,6 +153,8 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
   const [speechNotice, setSpeechNotice] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [parsingFile, setParsingFile] = useState(false);
+  const [parseError, setParseError] = useState('');
+  const [stagedDocs, setStagedDocs] = useState([]);
   const [activeReport, setActiveReport] = useState(null);
   const fileInputRef = useRef(null);
   const [records, setRecords] = useState(() => {
@@ -230,11 +239,13 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
 
   const analyzeRecord = async () => {
     const clean = note.trim();
-    if (!clean || analyzing) return;
+    const attached = [...stagedDocs];
+    if ((!clean && !attached.length) || analyzing) return;
     setAnalyzing(true);
     if (recording) toggleRecording();
+    const prompt = clean || (ar ? `حلل الملف المرفق (${attached.map((d) => d.file_name).join('، ')})` : `Analyze attached file`);
     let activeFarm = farm;
-    const detected = parseCoordinatesInput(clean);
+    const detected = attached.find((d) => d.detected_coords)?.detected_coords || parseCoordinatesInput(prompt);
     if (detected && onJumpToCoords) {
       onJumpToCoords({
         ...detected,
@@ -242,38 +253,25 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
       });
       activeFarm = { ...farm, center_lat: detected.center_lat, center_lng: detected.center_lng, area_feddans: detected.area_feddans };
     }
-    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${clean}`, activeFarm, telemetry, labReports, locale, documents);
-    const rep = buildStructuredReport({ note: clean, segment, farm: activeFarm, telemetry, labReports, aiResponse, ar });
+    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${prompt}`, activeFarm, telemetry, labReports, locale, documents, attached.length ? attached : documents);
+    const rep = buildStructuredReport({ note: prompt, segment, farm: activeFarm, telemetry, labReports, aiResponse, ar, attachedDocs: attached });
     setActiveReport(rep);
     setRecords((prev) => [rep, ...prev]);
+    setStagedDocs([]);
     setAnalyzing(false);
   };
 
   const handleUploadFile = async (file) => {
     if (!file || parsingFile) return;
     setParsingFile(true);
+    setParseError('');
     try {
       const parsed = await parseDocumentFile(file);
       onAddDocument?.(parsed);
-      const summary = [
-        `تم تحليل ملف **${parsed.file_name}** (${parsed.extension?.toUpperCase()} · ${parsed.word_count || 0} كلمة${parsed.page_count ? ` · ${parsed.page_count} صفحة` : ''})`,
-        ...(parsed.analysis?.findings || []),
-        ...(parsed.analysis?.actions || []).map((a) => `✓ ${a}`),
-      ].join('\n');
-      setMessages((m) => [
-        ...m,
-        { role: 'user', text: ar ? `📎 رفع ملف للتحليل: **${file.name}**` : `📎 Uploaded: **${file.name}**` },
-        { role: 'assistant', text: summary, badge: ar ? parsed.analysis?.quality?.label_ar : parsed.analysis?.quality?.label_en },
-      ]);
+      setStagedDocs((prev) => [...prev.filter((d) => d.file_name !== parsed.file_name), parsed]);
       if (parsed.detected_coords && onJumpToCoords) onJumpToCoords(parsed.detected_coords);
-      setNote((prev) => prev || (ar ? `تحليل ملف ${parsed.file_name}: ${(parsed.analysis?.findings || []).slice(0, 2).join(' ')}` : `Analysis of ${parsed.file_name}`));
-      if (view !== 'chat') setView('chat');
     } catch {
-      setMessages((m) => [
-        ...m,
-        { role: 'assistant', text: ar ? `تعذّر فتح "${file.name}" — جرّب PDF نصي أو Word (.docx) أو TXT.` : `Could not open "${file.name}".` },
-      ]);
-      if (view !== 'chat') setView('chat');
+      setParseError(ar ? `تعذّر فتح "${file.name}" — جرّب PDF نصي أو Word (.docx) أو JSON أو TXT.` : `Could not open "${file.name}".`);
     }
     setParsingFile(false);
   };
@@ -291,12 +289,16 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
   };
 
   const sendChat = async (q) => {
-    const text = (q ?? chatInput).trim();
-    if (!text || chatLoading) return;
+    const raw = (q ?? chatInput).trim();
+    const attached = [...stagedDocs];
+    if ((!raw && !attached.length) || chatLoading) return;
+    const text = raw || (ar ? `حلّل الملف المرفق (${attached.map((d) => d.file_name).join('، ')})` : `Analyze attached file`);
     setChatInput('');
-    setMessages((m) => [...m, { role: 'user', text }]);
+    setStagedDocs([]);
+    const userLabel = attached.length ? `📎 ${attached.map((d) => d.file_name).join('، ')}\n${text}` : text;
+    setMessages((m) => [...m, { role: 'user', text: userLabel }]);
     setChatLoading(true);
-    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale, documents);
+    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale, documents, attached.length ? attached : documents);
     setMessages((m) => [...m, { role: 'assistant', text: res.answer, badge: ar ? res.confidence_badge_ar : res.confidence_badge }]);
     setChatLoading(false);
   };
@@ -390,6 +392,20 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                   e.target.value = '';
                 }}
               />
+              {parseError && (
+                <div className="text-[11px] bg-rose-500/15 border border-rose-500/40 text-rose-200 rounded-xl px-2.5 py-1.5">{parseError}</div>
+              )}
+              {stagedDocs.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 bg-madar-navy border border-sky-500/40 rounded-xl p-2 text-[11px]">
+                  {stagedDocs.map((d) => (
+                    <span key={d.id} className="flex items-center gap-1.5 bg-madar-card border border-emerald-500/40 text-emerald-200 px-2 py-0.5 rounded-lg">
+                      <FileText size={11} />
+                      <span className="max-w-[170px] truncate">{d.file_name}</span>
+                      <button type="button" onClick={() => setStagedDocs((prev) => prev.filter((x) => x.id !== d.id))} className="text-slate-400 hover:text-rose-400"><X size={11} /></button>
+                    </span>
+                  ))}
+                </div>
+              )}
               {view === 'record' && (
                 <>
                   <div className="bg-madar-navy/80 border border-madar-border rounded-2xl p-3 space-y-3">
@@ -433,7 +449,7 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                     </div>
                     <button
                       onClick={analyzeRecord}
-                      disabled={!note.trim() || analyzing}
+                      disabled={(!note.trim() && stagedDocs.length === 0) || analyzing}
                       className="w-full madar-active-pill text-white font-bold text-xs py-2.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-40"
                     >
                       <Sparkles size={15} />
@@ -457,10 +473,27 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                         </span>
                       </div>
 
+                      {activeReport.attached_files?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {activeReport.attached_files.map((fn) => (
+                            <span key={fn} className="inline-flex items-center gap-1 text-[10px] bg-madar-navy border border-sky-400/40 text-sky-200 px-2 py-0.5 rounded-lg">
+                              <FileText size={10} />{fn}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       <div className="bg-madar-navy/70 rounded-xl p-2.5 text-slate-200 leading-relaxed">
                         <b className="text-sky-300 block mb-1">{ar ? '🔍 التشخيص الميداني:' : 'Diagnosis:'}</b>
                         {renderFormatted(activeReport.diagnosis)}
                       </div>
+
+                      {activeReport.rag_summary && (
+                        <div className="bg-madar-navy/90 border border-sky-500/30 rounded-xl p-2.5 text-slate-100 leading-relaxed whitespace-pre-line text-[11px]">
+                          <b className="text-emerald-300 block mb-1">{ar ? '🤖 تحليل الذكاء الاصطناعي لبياناتك والملف:' : 'File-Grounded AI Analysis:'}</b>
+                          {renderFormatted(activeReport.rag_summary)}
+                        </div>
+                      )}
 
                       <div>
                         <b className="text-amber-300 block mb-1">{ar ? '🎯 التوصيات ذات الأولوية:' : 'Priority Recommendations:'}</b>
@@ -499,7 +532,7 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                   <div className="flex-1 space-y-2">
                     {messages.length === 0 && (
                       <div className="text-xs text-slate-400 text-center py-6">
-                        {ar ? `اسأل عن ${farm?.name_ar} أو الإحداثيات أو المياه والحشائش...` : `Ask anything about ${farm?.name}...`}
+                        {ar ? `اسأل عن ${farm?.name_ar} أو أرفق ملف PDF/Word/JSON/TXT داخل رسالتك...` : `Ask anything about ${farm?.name} or attach PDF/Word/JSON/TXT...`}
                       </div>
                     )}
                     {messages.map((m, i) => (
@@ -508,19 +541,25 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                         {m.badge && <div className="text-[10px] text-emerald-300 mt-1">{m.badge}</div>}
                       </div>
                     ))}
+                    {chatLoading && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-sky-300 px-1">
+                        <Loader2 size={12} className="animate-spin" />
+                        <span>{ar ? 'جاري تحليل الرسالة والملف المرفق...' : 'Analyzing message and attached file...'}</span>
+                      </div>
+                    )}
                   </div>
                   <form onSubmit={(e) => { e.preventDefault(); sendChat(); }} className="flex gap-2 pt-2">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={parsingFile}
-                      title={ar ? 'رفع PDF أو Word للتحليل' : 'Upload PDF / Word'}
-                      className="bg-madar-card hover:bg-slate-800 border border-madar-border px-2.5 rounded-xl text-sky-300"
+                      title={ar ? 'إرفاق PDF أو Word أو JSON أو TXT' : 'Attach PDF / Word / JSON / TXT'}
+                      className="bg-madar-card hover:bg-slate-800 border border-madar-border px-2.5 rounded-xl text-sky-300 disabled:opacity-40"
                     >
                       {parsingFile ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
                     </button>
-                    <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={ar ? 'اكتب سؤالك أو ارفع PDF/Word...' : 'Ask or upload PDF/Word...'} className="flex-1 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-xs text-white" />
-                    <button type="submit" className="madar-active-pill px-3 rounded-xl text-white"><Send size={14} /></button>
+                    <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={stagedDocs.length ? (ar ? 'اكتب سؤالك حول الملف واضغط إرسال...' : 'Ask about attached file...') : (ar ? 'اكتب سؤالك أو أرفق PDF/Word...' : 'Ask or attach PDF/Word...')} className="flex-1 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-xs text-white" />
+                    <button type="submit" disabled={(!chatInput.trim() && stagedDocs.length === 0) || chatLoading || parsingFile} className="madar-active-pill px-3 rounded-xl text-white disabled:opacity-40"><Send size={14} /></button>
                   </form>
                 </div>
               )}

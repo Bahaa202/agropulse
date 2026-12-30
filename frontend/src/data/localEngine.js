@@ -350,7 +350,7 @@ export function localPricing(feddansRaw, cropId = 'olive', sharePct = 0.2) {
   };
 }
 
-export function localAiChat(question, farm, labCount = 0, locale = 'ar') {
+export function localAiChat(question, farm, labCount = 0, locale = 'ar', documents = []) {
   const ec = Number(farm?.well_info?.ec_ds_m ?? farm?.well_info?.estimated_ec_ds_m ?? 3.4);
   const lab = Boolean(farm?.well_info?.lab_tested) || labCount > 0;
   const badge = lab ? 'Lab-Calibrated' : 'Satellite Estimate';
@@ -365,9 +365,31 @@ export function localAiChat(question, farm, labCount = 0, locale = 'ar') {
   if (q.includes('سماد') || q.includes('تسميد') || q.includes('npk') || q.includes('حديد')) sources.push('docs/agronomy-kb/nutrients.json');
   if (labCount > 0) sources.push(`lab_reports (${labCount} uploaded)`);
 
-  const answer = locale === 'en'
-    ? `[${badge} · Deterministic Rule Engine]\nParcel: ${farm?.name || 'Sinai 26 Feddans'} (${farm?.area_feddans || 26} feddans)\n• Top Year-1 crops: ${top.map((c) => `${c.name_en} (${c.score}%)`).join(', ')}\n• Water compatibility: EC ${ec} dS/m — Score ${water.compatibility_score}/100 (Leaching ${water.leaching_fraction_pct}%)\n• Soil plan: Sulfur 150 kg/fed + Gypsum 1.2 ton/fed + Compost 15 m³/fed + Fe-EDDHA 2 kg/fed\n• Priority weeds: Halfa grass, Purple nutsedge, Camelthorn`
-    : `📊 **إجابة مُستندة إلى بيانات المزرعة (${badgeAr} — محرك القواعد المحلي):**\n• **الأرض:** ${farm?.name_ar || SINAI_FARM.name_ar} (${farm?.area_feddans || 26} فدان) — المحصول المستهدف: **${plan.name_ar}**.\n• **أفضل محاصيل السنة الأولى:** ${top.map((c) => `${c.name_ar} (${c.score}%)`).join('، ')}.\n• **مياه البئر:** ملوحة \`${ec} dS/m\` — **${water.compatibility_ar}** (معامل غسيل \`${water.leaching_fraction_pct}%\`). ${lab ? '✅ معايرة معملية مفعّلة.' : '⚠️ البئر غير محلل معملياً — ارفع عينة لرفع الدقة.'}\n• **تعديل التربة والتسميد:** كبريت زراعي 150 كجم/ف + جبس زراعي 1.2 طن/ف + كومبوست وهيوميك + حديد Fe-EDDHA 6%.\n• **الحشائش الغازية:** الحلفا، السعد، والعاقول — حرث شمسي وعزيق مبكر ورش موضعي حول الأشجار.`;
+  // Ground follow-up answers in actual uploaded PDF/Word/TXT file text
+  const qWords = q.split(/[\s،,.;:!?؟]+/).filter((w) => w.length >= 2);
+  const docHits = [];
+  for (const doc of documents || []) {
+    if (!doc?.full_text) continue;
+    sources.push(doc.file_name);
+    const lines = doc.full_text.split(/\n+/).map((s) => s.trim()).filter((s) => s.length >= 8);
+    const scored = lines
+      .map((line) => ({
+        line,
+        score: qWords.reduce((acc, w) => acc + (line.toLowerCase().includes(w) ? 1 : 0), 0),
+      }))
+      .sort((a, b) => b.score - a.score);
+    if (scored[0] && (scored[0].score > 0 || q.includes('ملف') || q.includes('تقرير') || q.includes('لخّص') || q.includes('لخص') || q.includes('file') || q.includes('summary'))) {
+      docHits.push(`• [${doc.file_name}]: ${scored.slice(0, 2).map((x) => x.line).join(' | ').slice(0, 240)}`);
+    }
+  }
 
-  return { answer, mode: 'rule_fallback', confidence_badge: badge, confidence_badge_ar: badgeAr, sources };
+  const docSection = docHits.length
+    ? (locale === 'en' ? `\n\n📄 **From Your Uploaded Files:**\n${docHits.join('\n')}` : `\n\n📄 **من ملفاتك المرفوعة:**\n${docHits.join('\n')}`)
+    : '';
+
+  const answer = locale === 'en'
+    ? `[${badge} · Deterministic Rule Engine]\nParcel: ${farm?.name || 'Sinai 26 Feddans'} (${farm?.area_feddans || 26} feddans)\n• Top Year-1 crops: ${top.map((c) => `${c.name_en} (${c.score}%)`).join(', ')}\n• Water compatibility: EC ${ec} dS/m — Score ${water.compatibility_score}/100 (Leaching ${water.leaching_fraction_pct}%)\n• Soil plan: Sulfur 150 kg/fed + Gypsum 1.2 ton/fed + Compost 15 m³/fed + Fe-EDDHA 2 kg/fed\n• Priority weeds: Halfa grass, Purple nutsedge, Camelthorn${docSection}`
+    : `📊 **إجابة مُستندة إلى بيانات المزرعة (${badgeAr} — محرك القواعد المحلي):**\n• **الأرض:** ${farm?.name_ar || SINAI_FARM.name_ar} (${farm?.area_feddans || 26} فدان) — المحصول المستهدف: **${plan.name_ar}**.\n• **أفضل محاصيل السنة الأولى:** ${top.map((c) => `${c.name_ar} (${c.score}%)`).join('، ')}.\n• **مياه البئر:** ملوحة \`${ec} dS/m\` — **${water.compatibility_ar}** (معامل غسيل \`${water.leaching_fraction_pct}%\`). ${lab ? '✅ معايرة معملية مفعّلة.' : '⚠️ البئر غير محلل معملياً — ارفع عينة لرفع الدقة.'}\n• **تعديل التربة والتسميد:** كبريت زراعي 150 كجم/ف + جبس زراعي 1.2 طن/ف + كومبوست وهيوميك + حديد Fe-EDDHA 6%.\n• **الحشائش الغازية:** الحلفا، السعد، والعاقول — حرث شمسي وعزيق مبكر ورش موضعي حول الأشجار.${docSection}`;
+
+  return { answer, mode: 'rule_fallback', confidence_badge: badge, confidence_badge_ar: badgeAr, sources: [...new Set(sources)] };
 }

@@ -144,16 +144,16 @@ export async function getWeedsGuide(cropId) {
   return WEEDS;
 }
 
-export async function askAiAdvisor(question, farm, telemetry, labReports, locale) {
+export async function askAiAdvisor(question, farm, telemetry, labReports, locale, documents = []) {
   if (backendOnline) {
     try {
       return await req('/ai/chat', {
         method: 'POST',
-        body: JSON.stringify({ question, locale, context: { farm, telemetry, lab_reports: labReports } }),
+        body: JSON.stringify({ question, locale, context: { farm, telemetry, lab_reports: labReports, documents } }),
       });
     } catch {}
   }
-  return localAiChat(question, farm, labReports?.length || 0, locale);
+  return localAiChat(question, farm, labReports?.length || 0, locale, documents);
 }
 
 export async function fetchMarketplace() {

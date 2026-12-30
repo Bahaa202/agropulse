@@ -253,7 +253,19 @@ export default function App() {
             onJumpToCoords={handleJumpToParcel}
           />
         )}
-        {farm && tab === 'ai' && <AiAdvisorView locale={locale} t={t} farm={farm} telemetry={telemetry} labReports={labReports} />}
+        {farm && tab === 'ai' && (
+          <AiAdvisorView
+            locale={locale}
+            t={t}
+            farm={farm}
+            telemetry={telemetry}
+            labReports={labReports}
+            documents={documents}
+            onAddDocument={handleAddDocument}
+            onDeleteDocument={(id) => setDocuments((prev) => prev.filter((d) => d.id !== id))}
+            onJumpToCoords={handleJumpToParcel}
+          />
+        )}
         {farm && tab === 'market' && <MarketplaceView locale={locale} farm={farm} role={role} />}
         {farm && tab === 'partners' && (
           <PartnersPricingView locale={locale} farm={farm} visits={visits} onPrint={() => setTab('docs')} onExportJson={handleExportJson} />
@@ -292,6 +304,8 @@ export default function App() {
           labReports={labReports}
           role={role}
           onJumpToCoords={handleJumpToParcel}
+          documents={documents}
+          onAddDocument={handleAddDocument}
         />
       )}
 

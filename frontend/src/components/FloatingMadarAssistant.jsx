@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bot, Mic, MicOff, Sparkles, X, Send, CheckSquare, Square,
-  MapPin, Satellite, History, Trash2, Printer, FileText,
+  MapPin, Satellite, History, Trash2, Printer, FileText, Paperclip, Loader2,
 } from 'lucide-react';
 import { askAiAdvisor } from '../data/api';
 import { parseCoordinatesInput } from '../utils/coordinates';
+import { parseDocumentFile } from '../utils/reports';
 
 const STORAGE_KEY = 'madar_ai_field_records_v1';
 
@@ -134,7 +135,7 @@ const renderFormatted = (text) =>
       return <span key={idx}>{part}</span>;
     });
 
-export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role, onJumpToCoords }) {
+export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role, onJumpToCoords, documents = [], onAddDocument }) {
   const ar = locale === 'ar';
   const [open, setOpen] = useState(false);
   const [view, setView] = useState('record'); // record | chat | history
@@ -144,7 +145,9 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
   const [recSeconds, setRecSeconds] = useState(0);
   const [speechNotice, setSpeechNotice] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
+  const [parsingFile, setParsingFile] = useState(false);
   const [activeReport, setActiveReport] = useState(null);
+  const fileInputRef = useRef(null);
   const [records, setRecords] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -239,11 +242,40 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
       });
       activeFarm = { ...farm, center_lat: detected.center_lat, center_lng: detected.center_lng, area_feddans: detected.area_feddans };
     }
-    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${clean}`, activeFarm, telemetry, labReports, locale);
+    const aiResponse = await askAiAdvisor(`[Segment: ${segment}] ${clean}`, activeFarm, telemetry, labReports, locale, documents);
     const rep = buildStructuredReport({ note: clean, segment, farm: activeFarm, telemetry, labReports, aiResponse, ar });
     setActiveReport(rep);
     setRecords((prev) => [rep, ...prev]);
     setAnalyzing(false);
+  };
+
+  const handleUploadFile = async (file) => {
+    if (!file || parsingFile) return;
+    setParsingFile(true);
+    try {
+      const parsed = await parseDocumentFile(file);
+      onAddDocument?.(parsed);
+      const summary = [
+        `تم تحليل ملف **${parsed.file_name}** (${parsed.extension?.toUpperCase()} · ${parsed.word_count || 0} كلمة${parsed.page_count ? ` · ${parsed.page_count} صفحة` : ''})`,
+        ...(parsed.analysis?.findings || []),
+        ...(parsed.analysis?.actions || []).map((a) => `✓ ${a}`),
+      ].join('\n');
+      setMessages((m) => [
+        ...m,
+        { role: 'user', text: ar ? `📎 رفع ملف للتحليل: **${file.name}**` : `📎 Uploaded: **${file.name}**` },
+        { role: 'assistant', text: summary, badge: ar ? parsed.analysis?.quality?.label_ar : parsed.analysis?.quality?.label_en },
+      ]);
+      if (parsed.detected_coords && onJumpToCoords) onJumpToCoords(parsed.detected_coords);
+      setNote((prev) => prev || (ar ? `تحليل ملف ${parsed.file_name}: ${(parsed.analysis?.findings || []).slice(0, 2).join(' ')}` : `Analysis of ${parsed.file_name}`));
+      if (view !== 'chat') setView('chat');
+    } catch {
+      setMessages((m) => [
+        ...m,
+        { role: 'assistant', text: ar ? `تعذّر فتح "${file.name}" — جرّب PDF نصي أو Word (.docx) أو TXT.` : `Could not open "${file.name}".` },
+      ]);
+      if (view !== 'chat') setView('chat');
+    }
+    setParsingFile(false);
   };
 
   const toggleStep = (reportId, stepId) => {
@@ -264,7 +296,7 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
     setChatInput('');
     setMessages((m) => [...m, { role: 'user', text }]);
     setChatLoading(true);
-    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale);
+    const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale, documents);
     setMessages((m) => [...m, { role: 'assistant', text: res.answer, badge: ar ? res.confidence_badge_ar : res.confidence_badge }]);
     setChatLoading(false);
   };
@@ -347,20 +379,42 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto custom-scroll p-4 space-y-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.csv,.md,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleUploadFile(f);
+                  e.target.value = '';
+                }}
+              />
               {view === 'record' && (
                 <>
                   <div className="bg-madar-navy/80 border border-madar-border rounded-2xl p-3 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-white">
-                        {ar ? 'سجّل ملاحظتك أو هدفك صوتياً أو كتابةً' : 'Record your field note or goal'}
+                        {ar ? 'سجّل ملاحظتك أو ارفع ملفاً' : 'Record note or upload file'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={toggleRecording}
-                        className={`flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full transition ${recording ? 'bg-rose-600 text-white animate-pulse' : 'bg-sky-600 hover:bg-sky-500 text-white'}`}
-                      >
-                        {recording ? <><MicOff size={13} />{ar ? `إيقاف (${recSeconds}ث)` : `Stop (${recSeconds}s)`}</> : <><Mic size={13} />{ar ? 'تسجيل صوتي' : 'Voice Note'}</>}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={parsingFile}
+                          className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-madar-card hover:bg-slate-800 border border-sky-500/40 text-sky-300"
+                        >
+                          {parsingFile ? <Loader2 size={12} className="animate-spin" /> : <Paperclip size={12} />}
+                          <span>PDF/Word</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleRecording}
+                          className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-full transition ${recording ? 'bg-rose-600 text-white animate-pulse' : 'bg-sky-600 hover:bg-sky-500 text-white'}`}
+                        >
+                          {recording ? <><MicOff size={12} />{ar ? `إيقاف (${recSeconds}ث)` : `Stop (${recSeconds}s)`}</> : <><Mic size={12} />{ar ? 'صوت' : 'Mic'}</>}
+                        </button>
+                      </div>
                     </div>
                     {speechNotice && <div className="text-[11px] bg-amber-500/10 border border-amber-500/30 text-amber-200 rounded-lg p-2">{speechNotice}</div>}
                     <textarea
@@ -456,7 +510,16 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                     ))}
                   </div>
                   <form onSubmit={(e) => { e.preventDefault(); sendChat(); }} className="flex gap-2 pt-2">
-                    <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={ar ? 'اكتب سؤالك...' : 'Ask...'} className="flex-1 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-xs text-white" />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={parsingFile}
+                      title={ar ? 'رفع PDF أو Word للتحليل' : 'Upload PDF / Word'}
+                      className="bg-madar-card hover:bg-slate-800 border border-madar-border px-2.5 rounded-xl text-sky-300"
+                    >
+                      {parsingFile ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+                    </button>
+                    <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={ar ? 'اكتب سؤالك أو ارفع PDF/Word...' : 'Ask or upload PDF/Word...'} className="flex-1 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-xs text-white" />
                     <button type="submit" className="madar-active-pill px-3 rounded-xl text-white"><Send size={14} /></button>
                   </form>
                 </div>

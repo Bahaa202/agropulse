@@ -388,10 +388,10 @@ export function localAiChat(question, farm, labCount = 0, locale = 'ar', documen
 
   // Build dynamic amendments based strictly on ACTUAL numbers (no hardcoded assumptions!)
   const dynamicAmendments = [];
-  if (ph >= 7.8) dynamicAmendments.push(ar ? `كبريت زراعي ميكروني (150 كجم/ف — إجمالي ${Math.round(150 * area).toLocaleString()} كجم) لخفض القلوية pH ${ph}` : `Elemental sulfur (150 kg/fed) for alkaline pH ${ph}`);
+  if (ph >= 7.8) dynamicAmendments.push(ar ? `كبريت زراعي ميكروني (150 كجم/ف — إجمالي ${Math.round(150 * area).toLocaleString()} كجم) لخفض القلوية \`pH ${ph}\`` : `Elemental sulfur (150 kg/fed) for alkaline \`pH ${ph}\``);
   if (ec > 2.2 || (lime !== null && lime >= 12)) dynamicAmendments.push(ar ? `جبس زراعي نقي (1.2 طن/ف — إجمالي ${(1.2 * area).toFixed(1)} طن) لإزاحة الأملاح/الصوديوم` : `Agricultural gypsum (1.2 ton/fed) for EC ${ec} / lime`);
-  if (sand !== null && sand >= 70) dynamicAmendments.push(ar ? `كومبوست متحلل (15 م³/ف — إجمالي ${Math.round(15 * area)} م³) + هيوميك أسيد لتحسين الرمل (${sand}%)` : `Compost (15 m³/fed) + humic acid for sandy soil (${sand}%)`);
-  if (ph >= 7.6 || (iron !== null && iron < 4.5)) dynamicAmendments.push(ar ? `حديد مخلّب Fe-EDDHA 6% (2 كجم/ف — إجمالي ${(2 * area).toFixed(1)} كجم)${iron !== null ? ` لعلاج نقص الحديد (${iron} ppm)` : ''}` : `Chelated Fe-EDDHA 6% (2 kg/fed)`);
+  if (sand !== null && sand >= 70) dynamicAmendments.push(ar ? `كومبوست متحلل (15 م³/ف — إجمالي ${Math.round(15 * area)} م³) + هيوميك أسيد لتحسين الرمل (\`${sand}%\`)` : `Compost (15 m³/fed) + humic acid for sandy soil (\`${sand}%\`)`);
+  if (ph >= 7.6 || (iron !== null && iron < 4.5)) dynamicAmendments.push(ar ? `حديد مخلّب \`Fe-EDDHA 6%\` (2 كجم/ف — إجمالي ${(2 * area).toFixed(1)} كجم)${iron !== null ? ` لعلاج نقص الحديد (\`${iron} ppm\`)` : ''}` : `Chelated \`Fe-EDDHA 6%\` (2 kg/fed)`);
   if (!dynamicAmendments.length) dynamicAmendments.push(ar ? 'تسميد متوازن NPK حسب عمر النبات مع الحفاظ على رطوبة معتدلة وتجنب الإفراط في الأزوت.' : 'Balanced NPK program with steady drip moisture.');
 
   const sources = [];
@@ -417,18 +417,18 @@ export function localAiChat(question, farm, labCount = 0, locale = 'ar', documen
 
   // Format extracted file metrics cleanly
   const metricSummaryParts = [];
-  if (docMetrics.ec_ds_m !== undefined) metricSummaryParts.push(`EC: ${docMetrics.ec_ds_m} dS/m`);
-  if (docMetrics.ph !== undefined) metricSummaryParts.push(`pH: ${docMetrics.ph}`);
-  if (docMetrics.tds_ppm !== undefined) metricSummaryParts.push(`TDS: ${docMetrics.tds_ppm} ppm`);
-  if (docMetrics.sand_pct !== undefined) metricSummaryParts.push(ar ? `رمل: ${docMetrics.sand_pct}%` : `Sand: ${docMetrics.sand_pct}%`);
-  if (docMetrics.silt_pct !== undefined) metricSummaryParts.push(ar ? `طمي: ${docMetrics.silt_pct}%` : `Silt: ${docMetrics.silt_pct}%`);
-  if (docMetrics.clay_pct !== undefined) metricSummaryParts.push(ar ? `طين: ${docMetrics.clay_pct}%` : `Clay: ${docMetrics.clay_pct}%`);
-  if (docMetrics.lime_pct !== undefined) metricSummaryParts.push(ar ? `جير CaCO3: ${docMetrics.lime_pct}%` : `Lime: ${docMetrics.lime_pct}%`);
-  if (docMetrics.organic_matter_pct !== undefined) metricSummaryParts.push(ar ? `مادة عضوية: ${docMetrics.organic_matter_pct}%` : `OM: ${docMetrics.organic_matter_pct}%`);
-  if (docMetrics.iron_ppm !== undefined) metricSummaryParts.push(`Fe: ${docMetrics.iron_ppm} ppm`);
-  if (docMetrics.nitrogen_ppm !== undefined) metricSummaryParts.push(`N: ${docMetrics.nitrogen_ppm} ppm`);
-  if (docMetrics.phosphorus_ppm !== undefined) metricSummaryParts.push(`P: ${docMetrics.phosphorus_ppm} ppm`);
-  if (docMetrics.potassium_ppm !== undefined) metricSummaryParts.push(`K: ${docMetrics.potassium_ppm} ppm`);
+  if (docMetrics.ec_ds_m !== undefined) metricSummaryParts.push(`\`EC ${docMetrics.ec_ds_m} dS/m\``);
+  if (docMetrics.ph !== undefined) metricSummaryParts.push(`\`pH ${docMetrics.ph}\``);
+  if (docMetrics.tds_ppm !== undefined) metricSummaryParts.push(`\`TDS ${docMetrics.tds_ppm} ppm\``);
+  if (docMetrics.sand_pct !== undefined) metricSummaryParts.push(ar ? `رمل \`${docMetrics.sand_pct}%\`` : `Sand \`${docMetrics.sand_pct}%\``);
+  if (docMetrics.silt_pct !== undefined) metricSummaryParts.push(ar ? `طمي \`${docMetrics.silt_pct}%\`` : `Silt \`${docMetrics.silt_pct}%\``);
+  if (docMetrics.clay_pct !== undefined) metricSummaryParts.push(ar ? `طين \`${docMetrics.clay_pct}%\`` : `Clay \`${docMetrics.clay_pct}%\``);
+  if (docMetrics.lime_pct !== undefined) metricSummaryParts.push(ar ? `جير \`${docMetrics.lime_pct}%\`` : `Lime \`${docMetrics.lime_pct}%\``);
+  if (docMetrics.organic_matter_pct !== undefined) metricSummaryParts.push(ar ? `مادة عضوية \`${docMetrics.organic_matter_pct}%\`` : `OM \`${docMetrics.organic_matter_pct}%\``);
+  if (docMetrics.iron_ppm !== undefined) metricSummaryParts.push(`\`Fe ${docMetrics.iron_ppm} ppm\``);
+  if (docMetrics.nitrogen_ppm !== undefined) metricSummaryParts.push(`\`N ${docMetrics.nitrogen_ppm} ppm\``);
+  if (docMetrics.phosphorus_ppm !== undefined) metricSummaryParts.push(`\`P ${docMetrics.phosphorus_ppm} ppm\``);
+  if (docMetrics.potassium_ppm !== undefined) metricSummaryParts.push(`\`K ${docMetrics.potassium_ppm} ppm\``);
   if (docMetrics.area_feddans !== undefined) metricSummaryParts.push(ar ? `المساحة: ${docMetrics.area_feddans} فدان` : `Area: ${docMetrics.area_feddans} feddans`);
 
   const top3 = ranked.slice(0, 3);
@@ -446,7 +446,7 @@ export function localAiChat(question, farm, labCount = 0, locale = 'ar', documen
       ? `\n\n📝 **Matched Content from File:**\n${docExcerpts.map((e) => `• [${e.file}]: ${e.lines.join(' | ').slice(0, 260)}`).join('\n')}`
       : '';
     return {
-      answer: `${header}${mBlock}${cropLine}\n• **Groundwater Check:** EC \`${ec} dS/m\` (~${tds} ppm), pH \`${ph}\`, Leaching Fraction \`${water.leaching_fraction_pct}%\`.\n• **Recommended Actions:**\n${dynamicAmendments.map((a) => `  - ${a}`).join('\n')}${excerptBlock}`,
+      answer: `${header}${mBlock}${cropLine}\n• **Groundwater Check:** \`EC ${ec} dS/m\` (\`~${tds} ppm\`), \`pH ${ph}\`, Leaching Fraction \`${water.leaching_fraction_pct}%\`.\n• **Recommended Actions:**\n${dynamicAmendments.map((a) => `  - ${a}`).join('\n')}${excerptBlock}`,
       mode: 'rule_fallback',
       confidence_badge: badge,
       confidence_badge_ar: badgeAr,
@@ -465,15 +465,15 @@ export function localAiChat(question, farm, labCount = 0, locale = 'ar', documen
     : '';
 
   const cropLine = cropMatch
-    ? `\n\n🎯 **تقييم محصول «${targetCropObj.name_ar}» حسب بياناتك:**\n• ${verdictIcon} التوافق المائي: **${water.compatibility_score}%** (${water.compatibility_ar}) — لأن الحد الأقصى للمحصول \`${targetCropObj.max_ec} dS/m\` والملوحة لديك \`${ec} dS/m\`.\n• درجة الملاءمة الإجمالية: **${targetRanked?.score ?? '-'}%** (${targetRanked?.class_ar ?? ''}).`
-    : `\n\n🌱 **أنسب 3 محاصيل حسب بيانات ${primaryDoc ? 'الملف' : 'المزرعة'} (EC ${ec} dS/m):**\n• ${top3.map((c) => `**${c.name_ar}** (${c.score}%)`).join(' · ')}`;
+    ? `\n\n🎯 **تقييم محصول «${targetCropObj.name_ar}» حسب بياناتك:**\n• ${verdictIcon} التوافق المائي: \`${water.compatibility_score}%\` (${water.compatibility_ar})\n• الحد الأقصى للمحصول: \`${targetCropObj.max_ec} dS/m\` مقارنةً بالملوحة لديك \`${ec} dS/m\`\n• درجة الملاءمة الإجمالية: \`${targetRanked?.score ?? '-'}%\` (${targetRanked?.class_ar ?? ''})`
+    : `\n\n🌱 **أنسب 3 محاصيل حسب بيانات ${primaryDoc ? 'الملف' : 'المزرعة'} (\`EC ${ec} dS/m\`):**\n• ${top3.map((c) => `**${c.name_ar}** (\`${c.score}%\`)`).join(' · ')}`;
 
-  const waterLine = `\n\n💧 **تشخيص المياه والتربة:**\n• الملوحة: \`${ec} dS/m\` (~${tds} ppm TDS) · الحموضة: \`pH ${ph}\`${sand !== null ? ` · رمل: \`${sand}%\`` : ''}${clay !== null ? ` · طين: \`${clay}%\`` : ''}${lime !== null ? ` · جير: \`${lime}%\`` : ''}\n• معامل الغسيل المطلوب فوق الري: \`${water.leaching_fraction_pct}%\` (تقسيم الري لنبضات قصيرة فجراً ومساءً).`;
+  const waterLine = `\n\n💧 **تشخيص المياه والتربة:**\n• الملوحة: \`${ec} dS/m\` (\`~${tds} ppm TDS\`) · الحموضة: \`pH ${ph}\`${sand !== null ? ` · رمل: \`${sand}%\`` : ''}${clay !== null ? ` · طين: \`${clay}%\`` : ''}${lime !== null ? ` · جير: \`${lime}%\`` : ''}\n• معامل الغسيل المطلوب فوق الري: \`${water.leaching_fraction_pct}%\` (تقسيم الري لنبضات قصيرة فجراً ومساءً)`;
 
   const actionBlock = `\n\n🛠️ **خطة العمل والتوصيات المخصّصة لبياناتك:**\n${dynamicAmendments.map((a) => `• ${a}`).join('\n')}`;
 
   const excerptBlock = docExcerpts.length
-    ? `\n\n📌 **مقتطفات مباشرة من محتوى الملف مرتبطة برسالتك:**\n${docExcerpts.map((e) => `• **[${e.file}]:** ${e.lines.join(' | ').slice(0, 280)}`).join('\n')}`
+    ? `\n\n📌 **مقتطفات مباشرة من محتوى الملف مرتبطة برسالتك:**\n${docExcerpts.map((e) => `• **${e.file}**: ${e.lines.join(' | ').slice(0, 260)}`).join('\n')}`
     : '';
 
   const weedMentioned = primaryDoc?.weeds_mentioned || [];

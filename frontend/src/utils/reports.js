@@ -339,7 +339,7 @@ export async function parseDocumentFile(file) {
   const normalized = normalizeDigits(extractedText);
   const textMetrics = extractAgronomicMetrics(normalized);
   const metrics = { ...textMetrics, ...jsonMetrics };
-  const coords = jsonCoords || parseCoordinatesInput(normalized);
+  const coords = jsonCoords || parseCoordinatesInput(normalized, { strict: true });
   const cropsMentioned = CROP_KEYWORDS.filter((c) => c.re.test(normalized)).map((c) => c.label_ar);
   const weedsMentioned = WEED_KEYWORDS.filter((w) => w.re.test(normalized)).map((w) => w.label_ar);
   const words = extractedText ? extractedText.split(/\s+/).filter(Boolean).length : 0;

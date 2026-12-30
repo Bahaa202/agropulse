@@ -4,8 +4,9 @@ import {
   MapPin, Satellite, History, Trash2, Printer, FileText, Paperclip, Loader2,
 } from 'lucide-react';
 import { askAiAdvisor } from '../data/api';
-import { parseCoordinatesInput } from '../utils/coordinates';
+import { formatCoords, parseCoordinatesInput } from '../utils/coordinates';
 import { parseDocumentFile } from '../utils/reports';
+import { renderBidiText } from '../utils/formatText';
 
 const STORAGE_KEY = 'madar_ai_field_records_v1';
 
@@ -48,11 +49,12 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
   const isWeed = lower.includes('حلفا') || lower.includes('حش') || lower.includes('عاقول') || lower.includes('سعد') || lower.includes('weed');
   const isWater = lower.includes('بئر') || lower.includes('ماء') || lower.includes('مياه') || lower.includes('ملوح') || lower.includes('water') || lower.includes('ec');
   const isYellow = lower.includes('اصفرار') || lower.includes('حديد') || lower.includes('جيري') || lower.includes('yellow') || lower.includes('د');
+  const exactCoordStr = formatCoords(farm?.center_lat || 30.801488, farm?.center_lng || 32.511731, 6);
 
   const segNoteAr = primaryDoc
-    ? `مرتبط ببيانات ملف **${primaryDoc.file_name}** (${area} فدان) · EC=${ec} dS/m · pH=${ph}`
+    ? `مرتبط ببيانات ملف **${primaryDoc.file_name}** (${area} فدان) · \`EC ${ec} dS/m\` · \`pH ${ph}\``
     : segment === 'agronomist'
-    ? `تحليل تقني: NDVI=${ndvi} · NDMI=${ndmi} · رطوبة=${sm}% · EC≈${ec} dS/m · pH≈${ph} · أسوأ قطاع: ${worst?.label_ar || 'القطاع ب'}`
+    ? `تحليل تقني: \`NDVI ${ndvi}\` · \`NDMI ${ndmi}\` · رطوبة \`${sm}%\` · \`EC ${ec} dS/m\` · \`pH ${ph}\` · أسوأ قطاع: ${worst?.label_ar || 'القطاع ب'}`
     : segment === 'supplier'
     ? `فرصة توريد لـ ${area} فدان: كبريت زراعي + جبس + حديد Fe-EDDHA + هيوميك + مبيد حشائش اختياري`
     : segment === 'partner'
@@ -60,16 +62,16 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
     : `خلاصة بسيطة لأرضك: جزء من الأرض سليم والجزء الأضعف هو **${worst?.label_ar || 'القطاع ب'}** ويحتاج معالجة محددة بدل الصرف العشوائي.`;
 
   const diagnosis = ar
-    ? `${segNoteAr}. بناءً على الإحداثيات (${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E) وقراءة القمر الصناعي الأخيرة (${telemetry?.scene?.scene_date || '2026-12-22'})، السبب الأساسي هو ${
+    ? `${segNoteAr}. بناءً على الإحداثيات \`${exactCoordStr}\` وقراءة القمر الصناعي الأخيرة (${telemetry?.scene?.scene_date || '2026-12-22'})، السبب الأساسي هو ${
         isWeed
           ? 'منافسة الحشائش الصحراوية الغازية (الحلفا/العاقول) للشتلات على المياه مع احتمال تسريب موضعي بالشبكة.'
           : isWater
-          ? `ارتفاع ملوحة البئر (${ec} dS/m) وقلوية المياه (pH ${ph})${hasDocMetrics ? ' كما ورد في الملف المرفق' : ' دون معايرة معملية مؤكدة'}.`
+          ? `ارتفاع ملوحة البئر (\`${ec} dS/m\`) وقلوية المياه (\`pH ${ph}\`)${hasDocMetrics ? ' كما ورد في الملف المرفق' : ' دون معايرة معملية مؤكدة'}.`
           : isYellow
           ? 'ارتفاع نسبة الجير النشط والقلوية مما يثبت الحديد والفوسفور ويسبب الاصفرار.'
           : 'تباين حاد في قوام التربة (رمل خشن سريع الصرف) مع ملوحة مياه فوق المثالي للمحاصيل الحساسة.'
       }`
-    : `${primaryDoc ? `Grounded in ${primaryDoc.file_name} (${area} feddans). ` : ''}Based on coordinates (${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E) and Sentinel-2 NDVI ${ndvi} / NDMI ${ndmi}, primary stress centers around ${worst?.label || 'Zone B'} (EC ${ec} dS/m, pH ${ph}).`;
+    : `${primaryDoc ? `Grounded in ${primaryDoc.file_name} (${area} feddans). ` : ''}Based on coordinates \`${exactCoordStr}\` and Sentinel-2 NDVI ${ndvi} / NDMI ${ndmi}, primary stress centers around ${worst?.label || 'Zone B'} (EC ${ec} dS/m, pH ${ph}).`;
 
   const stepsAr = isWeed
     ? [
@@ -115,7 +117,7 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
     id: `rec-${Date.now()}`,
     created_at: new Date().toISOString(),
     farm_name: ar ? farm?.name_ar : farm?.name,
-    coords: `${Number(farm?.center_lat || 30.8015).toFixed(4)}°N, ${Number(farm?.center_lng || 32.5117).toFixed(4)}°E`,
+    coords: exactCoordStr,
     segment,
     user_note: note,
     attached_files: attachedDocs.map((d) => d.file_name),
@@ -133,14 +135,7 @@ function buildStructuredReport({ note, segment, farm, telemetry, labReports, aiR
   };
 }
 
-const renderFormatted = (text) =>
-  String(text || '')
-    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
-    .map((part, idx) => {
-      if (part.startsWith('**') && part.endsWith('**')) return <strong key={idx} className="font-bold text-white">{part.slice(2, -2)}</strong>;
-      if (part.startsWith('`') && part.endsWith('`')) return <code key={idx} className="px-1 rounded bg-madar-navy text-madar-glow text-[0.9em]">{part.slice(1, -1)}</code>;
-      return <span key={idx}>{part}</span>;
-    });
+const renderFormatted = renderBidiText;
 
 export default function FloatingMadarAssistant({ locale, farm, telemetry, labReports, role, onJumpToCoords, documents = [], onAddDocument }) {
   const ar = locale === 'ar';
@@ -170,6 +165,13 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
 
   const recognitionRef = useRef(null);
   const timerRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    if (view === 'chat') {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages.length, chatLoading, view]);
 
   useEffect(() => {
     try {
@@ -245,11 +247,12 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
     if (recording) toggleRecording();
     const prompt = clean || (ar ? `حلل الملف المرفق (${attached.map((d) => d.file_name).join('، ')})` : `Analyze attached file`);
     let activeFarm = farm;
-    const detected = attached.find((d) => d.detected_coords)?.detected_coords || parseCoordinatesInput(prompt);
+    const detected = attached.find((d) => d.detected_coords)?.detected_coords || parseCoordinatesInput(prompt, { strict: true });
     if (detected && onJumpToCoords) {
       onJumpToCoords({
         ...detected,
-        name: ar ? `أرض (${detected.center_lat.toFixed(3)}, ${detected.center_lng.toFixed(3)})` : `Plot (${detected.center_lat.toFixed(3)}, ${detected.center_lng.toFixed(3)})`,
+        name: ar ? `أرض (${detected.center_lat.toFixed(6)}, ${detected.center_lng.toFixed(6)})` : `Plot (${detected.center_lat.toFixed(6)}, ${detected.center_lng.toFixed(6)})`,
+        name_ar: `أرض (${detected.center_lat.toFixed(6)}, ${detected.center_lng.toFixed(6)})`,
       });
       activeFarm = { ...farm, center_lat: detected.center_lat, center_lng: detected.center_lng, area_feddans: detected.area_feddans };
     }
@@ -295,8 +298,10 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
     const text = raw || (ar ? `حلّل الملف المرفق (${attached.map((d) => d.file_name).join('، ')})` : `Analyze attached file`);
     setChatInput('');
     setStagedDocs([]);
-    const userLabel = attached.length ? `📎 ${attached.map((d) => d.file_name).join('، ')}\n${text}` : text;
-    setMessages((m) => [...m, { role: 'user', text: userLabel }]);
+    setMessages((m) => [
+      ...m,
+      { role: 'user', text, attached: attached.map((d) => ({ id: d.id, file_name: d.file_name })) },
+    ]);
     setChatLoading(true);
     const res = await askAiAdvisor(`[Segment: ${segment}] ${text}`, farm, telemetry, labReports, locale, documents, attached.length ? attached : documents);
     setMessages((m) => [...m, { role: 'assistant', text: res.answer, badge: ar ? res.confidence_badge_ar : res.confidence_badge }]);
@@ -321,40 +326,44 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
 
       {/* Slide-in Drawer */}
       {open && (
-        <div className="no-print fixed inset-0 z-50 flex justify-start bg-slate-950/60 backdrop-blur-[2px]">
-          <div className="w-full max-w-md h-full madar-panel shadow-2xl flex flex-col border-e border-madar-border">
+        <div className="no-print fixed inset-0 z-50 flex justify-start bg-slate-950/65 backdrop-blur-[2px]">
+          <div className="w-full sm:max-w-md h-[100dvh] madar-panel shadow-2xl flex flex-col border-e border-madar-border overflow-hidden pb-[env(safe-area-inset-bottom)]">
             {/* Header */}
-            <div className="p-4 border-b border-madar-border flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-orbit-glow">
+            <div className="shrink-0 p-3.5 sm:p-4 border-b border-madar-border flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-orbit-glow shrink-0">
                   <img src={`${import.meta.env.BASE_URL}madar-logo.png`} alt="Madar" className="w-full h-full object-contain" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="font-bold text-sm text-white flex items-center gap-1.5">
-                    {ar ? 'مساعد مدار الذكي' : 'Madar AI Co-Pilot'}
-                    <Sparkles size={13} className="text-madar-glow" />
+                    <span className="truncate">{ar ? 'مساعد مدار الذكي' : 'Madar AI Co-Pilot'}</span>
+                    <Sparkles size={13} className="text-madar-glow shrink-0" />
                   </div>
-                  <div className="text-[10px] text-sky-300 flex items-center gap-1">
-                    <MapPin size={10} />
-                    <span>{Number(farm?.center_lat || 30.8015).toFixed(4)}°N, {Number(farm?.center_lng || 32.5117).toFixed(4)}°E</span>
-                    <span>·</span>
-                    <Satellite size={10} />
-                    <span>NDVI {telemetry?.vegetation?.ndvi_mean ?? 0.24}</span>
+                  <div className="text-[10px] text-sky-300 flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-0.5">
+                      <MapPin size={10} className="shrink-0" />
+                      <bdi dir="ltr" className="font-mono tabular-nums">{formatCoords(farm?.center_lat || 30.801488, farm?.center_lng || 32.511731, 6)}</bdi>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <Satellite size={10} className="shrink-0" />
+                      <bdi dir="ltr" className="font-mono tabular-nums">NDVI {telemetry?.vegetation?.ndvi_mean ?? 0.24}</bdi>
+                    </span>
                   </div>
                 </div>
               </div>
-              <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-white p-1"><X size={20} /></button>
+              <button type="button" onClick={() => setOpen(false)} className="text-slate-400 hover:text-white p-1 shrink-0"><X size={20} /></button>
             </div>
 
             {/* Segmentation Picker */}
-            <div className="px-4 py-2.5 border-b border-madar-border/70 bg-madar-navy/70">
+            <div className="shrink-0 px-3.5 sm:px-4 py-2 border-b border-madar-border/70 bg-madar-navy/70">
               <div className="text-[10px] text-slate-400 mb-1.5">{ar ? 'اختر دورك لتخصيص التحليل والتوصيات:' : 'Select your role segment:'}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {SEGMENTS.map((s) => (
                   <button
                     key={s.id}
+                    type="button"
                     onClick={() => setSegment(s.id)}
-                    className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition ${segment === s.id ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'border-madar-border text-slate-400 hover:text-slate-200'}`}
+                    className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition truncate ${segment === s.id ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'border-madar-border text-slate-400 hover:text-slate-200'}`}
                   >
                     {ar ? s.label_ar : s.label_en}
                   </button>
@@ -363,24 +372,25 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
             </div>
 
             {/* Internal Mode Tabs */}
-            <div className="flex border-b border-madar-border text-xs font-semibold">
+            <div className="shrink-0 flex border-b border-madar-border text-xs font-semibold">
               {[
-                { id: 'record', Icon: Mic, label: ar ? 'تسجيل وتحليل' : 'Record & Analyze' },
+                { id: 'record', Icon: Mic, label: ar ? 'تسجيل وتحليل' : 'Record' },
                 { id: 'chat', Icon: Send, label: ar ? 'محادثة' : 'Chat' },
                 { id: 'history', Icon: History, label: ar ? `السجل (${records.length})` : `History (${records.length})` },
               ].map(({ id, Icon, label }) => (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => setView(id)}
                   className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 border-b-2 transition ${view === id ? 'border-madar-leaf text-madar-glow bg-emerald-500/10' : 'border-transparent text-slate-400 hover:text-white'}`}
                 >
-                  <Icon size={13} />{label}
+                  <Icon size={13} /><span>{label}</span>
                 </button>
               ))}
             </div>
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto custom-scroll p-4 space-y-3">
+            {/* Body (flex-col so Chat tab keeps composer pinned at bottom!) */}
+            <div className={`flex-1 min-h-0 flex flex-col p-3.5 sm:p-4 gap-2.5 ${view === 'chat' ? 'overflow-hidden' : 'overflow-y-auto custom-scroll'}`}>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -393,15 +403,15 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                 }}
               />
               {parseError && (
-                <div className="text-[11px] bg-rose-500/15 border border-rose-500/40 text-rose-200 rounded-xl px-2.5 py-1.5">{parseError}</div>
+                <div className="shrink-0 text-[11px] bg-rose-500/15 border border-rose-500/40 text-rose-200 rounded-xl px-2.5 py-1.5">{parseError}</div>
               )}
-              {stagedDocs.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 bg-madar-navy border border-sky-500/40 rounded-xl p-2 text-[11px]">
+              {stagedDocs.length > 0 && view !== 'chat' && (
+                <div className="shrink-0 flex flex-wrap gap-1.5 bg-madar-navy border border-sky-500/40 rounded-xl p-2 text-[11px]">
                   {stagedDocs.map((d) => (
-                    <span key={d.id} className="flex items-center gap-1.5 bg-madar-card border border-emerald-500/40 text-emerald-200 px-2 py-0.5 rounded-lg">
-                      <FileText size={11} />
-                      <span className="max-w-[170px] truncate">{d.file_name}</span>
-                      <button type="button" onClick={() => setStagedDocs((prev) => prev.filter((x) => x.id !== d.id))} className="text-slate-400 hover:text-rose-400"><X size={11} /></button>
+                    <span key={d.id} className="flex items-center gap-1.5 bg-madar-card border border-emerald-500/40 text-emerald-200 px-2 py-0.5 rounded-lg max-w-full">
+                      <FileText size={11} className="shrink-0" />
+                      <bdi dir="ltr" className="max-w-[180px] truncate">{d.file_name}</bdi>
+                      <button type="button" onClick={() => setStagedDocs((prev) => prev.filter((x) => x.id !== d.id))} className="text-slate-400 hover:text-rose-400 shrink-0"><X size={11} /></button>
                     </span>
                   ))}
                 </div>
@@ -528,17 +538,35 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
               )}
 
               {view === 'chat' && (
-                <div className="flex flex-col h-full space-y-2">
-                  <div className="flex-1 space-y-2">
+                <div className="flex-1 min-h-0 flex flex-col gap-2">
+                  <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 pe-0.5">
                     {messages.length === 0 && (
-                      <div className="text-xs text-slate-400 text-center py-6">
-                        {ar ? `اسأل عن ${farm?.name_ar} أو أرفق ملف PDF/Word/JSON/TXT داخل رسالتك...` : `Ask anything about ${farm?.name} or attach PDF/Word/JSON/TXT...`}
+                      <div className="text-xs text-slate-400 text-center py-8 px-3">
+                        {ar ? `اسأل عن ${farm?.name_ar} أو أرفق ملف PDF/Word/JSON/TXT داخل رسالتك.` : `Ask anything about ${farm?.name} or attach PDF/Word/JSON/TXT.`}
                       </div>
                     )}
                     {messages.map((m, i) => (
-                      <div key={i} className={`rounded-xl px-3 py-2 text-xs whitespace-pre-line ${m.role === 'user' ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-100 ms-6' : 'bg-madar-card border border-madar-border text-slate-100 me-4'}`}>
-                        {renderFormatted(m.text)}
-                        {m.badge && <div className="text-[10px] text-emerald-300 mt-1">{m.badge}</div>}
+                      <div key={i} className={`flex min-w-0 ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+                        <div
+                          className={`min-w-0 max-w-[92%] rounded-2xl px-3 py-2 text-[13px] sm:text-xs leading-6 whitespace-pre-line break-words [overflow-wrap:anywhere] space-y-1.5 ${
+                            m.role === 'user'
+                              ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-50'
+                              : 'bg-madar-card border border-madar-border text-slate-100'
+                          }`}
+                        >
+                          {m.role === 'user' && m.attached?.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pb-1 border-b border-emerald-500/30">
+                              {m.attached.map((a) => (
+                                <span key={a.id} className="inline-flex items-center gap-1 text-[10px] bg-madar-navy border border-sky-400/40 text-sky-200 px-2 py-0.5 rounded-md max-w-full">
+                                  <FileText size={10} className="shrink-0" />
+                                  <bdi dir="ltr" className="truncate max-w-[180px]">{a.file_name}</bdi>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div>{renderFormatted(m.text)}</div>
+                          {m.badge && <div className="text-[10px] text-emerald-300 pt-1 border-t border-madar-border/60">{m.badge}</div>}
+                        </div>
                       </div>
                     ))}
                     {chatLoading && (
@@ -547,19 +575,39 @@ export default function FloatingMadarAssistant({ locale, farm, telemetry, labRep
                         <span>{ar ? 'جاري تحليل الرسالة والملف المرفق...' : 'Analyzing message and attached file...'}</span>
                       </div>
                     )}
+                    <div ref={chatEndRef} />
                   </div>
-                  <form onSubmit={(e) => { e.preventDefault(); sendChat(); }} className="flex gap-2 pt-2">
+
+                  {stagedDocs.length > 0 && (
+                    <div className="shrink-0 flex flex-wrap gap-1.5 bg-madar-navy border border-sky-500/40 rounded-xl p-1.5 text-[11px]">
+                      {stagedDocs.map((d) => (
+                        <span key={d.id} className="flex items-center gap-1.5 bg-madar-card border border-emerald-500/40 text-emerald-200 px-2 py-0.5 rounded-lg max-w-full">
+                          <FileText size={11} className="shrink-0" />
+                          <bdi dir="ltr" className="max-w-[180px] truncate">{d.file_name}</bdi>
+                          <button type="button" onClick={() => setStagedDocs((prev) => prev.filter((x) => x.id !== d.id))} className="text-slate-400 hover:text-rose-400 shrink-0"><X size={11} /></button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={(e) => { e.preventDefault(); sendChat(); }} className="shrink-0 flex items-center gap-1.5 pt-1 min-w-0">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={parsingFile}
                       title={ar ? 'إرفاق PDF أو Word أو JSON أو TXT' : 'Attach PDF / Word / JSON / TXT'}
-                      className="bg-madar-card hover:bg-slate-800 border border-madar-border px-2.5 rounded-xl text-sky-300 disabled:opacity-40"
+                      className="bg-madar-card hover:bg-slate-800 border border-madar-border p-2.5 rounded-xl text-sky-300 disabled:opacity-40 shrink-0"
                     >
                       {parsingFile ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
                     </button>
-                    <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={stagedDocs.length ? (ar ? 'اكتب سؤالك حول الملف واضغط إرسال...' : 'Ask about attached file...') : (ar ? 'اكتب سؤالك أو أرفق PDF/Word...' : 'Ask or attach PDF/Word...')} className="flex-1 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-xs text-white" />
-                    <button type="submit" disabled={(!chatInput.trim() && stagedDocs.length === 0) || chatLoading || parsingFile} className="madar-active-pill px-3 rounded-xl text-white disabled:opacity-40"><Send size={14} /></button>
+                    <input
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      dir="auto"
+                      placeholder={stagedDocs.length ? (ar ? 'اكتب سؤالك حول الملف...' : 'Ask about attached file...') : (ar ? 'اكتب سؤالك أو أرفق ملف...' : 'Ask or attach PDF/Word...')}
+                      className="flex-1 min-w-0 bg-madar-card border border-madar-border rounded-xl px-3 py-2 text-base sm:text-xs text-white focus:outline-none focus:border-madar-leaf"
+                    />
+                    <button type="submit" disabled={(!chatInput.trim() && stagedDocs.length === 0) || chatLoading || parsingFile} className="madar-active-pill p-2.5 rounded-xl text-white disabled:opacity-40 shrink-0"><Send size={14} /></button>
                   </form>
                 </div>
               )}

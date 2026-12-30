@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bot, Send, ShieldCheck, BookOpen, Paperclip, FileText,
   MapPin, Loader2, Trash2, X, Sparkles,
 } from 'lucide-react';
 import { askAiAdvisor } from '../data/api';
 import { parseDocumentFile } from '../utils/reports';
+import { renderBidiText } from '../utils/formatText';
 
 const QUICK_PROMPTS = {
   ar: [
@@ -41,15 +42,6 @@ const METRIC_LABELS = {
   area_feddans: 'فدان',
 };
 
-const renderFormatted = (text) =>
-  String(text || '')
-    .split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
-    .map((part, idx) => {
-      if (part.startsWith('**') && part.endsWith('**')) return <strong key={idx} className="font-bold text-white">{part.slice(2, -2)}</strong>;
-      if (part.startsWith('`') && part.endsWith('`')) return <code key={idx} className="px-1 py-0.5 rounded bg-madar-navy text-madar-glow text-[0.9em]">{part.slice(1, -1)}</code>;
-      return <span key={idx}>{part}</span>;
-    });
-
 export default function AiAdvisorView({
   locale, t, farm, telemetry, labReports,
   documents = [], onAddDocument, onDeleteDocument, onJumpToCoords,
@@ -62,6 +54,7 @@ export default function AiAdvisorView({
   const [parseError, setParseError] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef(null);
+  const threadEndRef = useRef(null);
 
   const [messages, setMessages] = useState([
     {
@@ -70,10 +63,14 @@ export default function AiAdvisorView({
       confidence_badge_ar: farm?.well_info?.lab_tested ? t.labCalibrated : t.satEstimate,
       sources: ['docs/agronomy-kb/crops.json', 'docs/agronomy-kb/water_salinity.json'],
       text: ar
-        ? `أهلاً بك في **مساعد مدار الذكي**.\n**طريقة العمل:** اضغط **📎 PDF / Word / JSON / TXT** لإرفاق ملفك **داخل رسالتك**، اكتب سؤالك أو هدفك، ثم اضغط **إرسال** — وسيقوم المساعد بتحليل **البيانات الفعلية داخل الملف** وتوليد خطة وتوصيات مخصّصة.`
-        : `Welcome to **Madar AI**.\nAttach a **PDF, Word (.docx/.doc), JSON, or TXT** file **right inside your message**, type your question, and hit **Send** — the AI will analyze the **actual numbers and text in your file**.`,
+        ? `أهلاً بك في **مساعد مدار الذكي**.\nاضغط زر **إرفاق ملف** لإضافة ملف PDF أو Word أو JSON أو TXT **داخل رسالتك**، اكتب سؤالك ثم اضغط **إرسال** — وسيقوم المساعد بتحليل **الأرقام والنص الفعليين داخل الملف**.`
+        : `Welcome to **Madar AI**.\nAttach a **PDF, Word (.docx/.doc), JSON, or TXT** file **right inside your message**, type your question, and press **Send**.`,
     },
   ]);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, loading]);
 
   const stageFile = async (file) => {
     if (!file || parsingFile) return;
@@ -83,7 +80,7 @@ export default function AiAdvisorView({
       const parsed = await parseDocumentFile(file);
       onAddDocument?.(parsed);
       setStagedDocs((prev) => [...prev.filter((d) => d.file_name !== parsed.file_name), parsed]);
-    } catch (err) {
+    } catch {
       setParseError(ar ? `تعذّر قراءة "${file.name}". جرّب PDF نصي أو Word (.docx) أو JSON أو TXT.` : `Could not read "${file.name}".`);
     }
     setParsingFile(false);
@@ -100,8 +97,7 @@ export default function AiAdvisorView({
   const send = async (q) => {
     const rawText = (q ?? input).trim();
     const attached = [...stagedDocs];
-    if (!rawText && attached.length === 0) return;
-    if (loading) return;
+    if ((!rawText && attached.length === 0) || loading) return;
 
     const question = rawText || (ar
       ? `حلل الملف المرفق (${attached.map((d) => d.file_name).join('، ')}) وأعطني تشخيصاً دقيقاً وخطة عمل مخصّصة`
@@ -111,11 +107,19 @@ export default function AiAdvisorView({
     setStagedDocs([]);
     setMessages((m) => [
       ...m,
-      { role: 'user', text: question, attached: attached.map((d) => ({ id: d.id, file_name: d.file_name, extension: d.extension, metricsCount: Object.keys(d.detected_metrics || {}).length })) },
+      {
+        role: 'user',
+        text: question,
+        attached: attached.map((d) => ({
+          id: d.id,
+          file_name: d.file_name,
+          extension: d.extension,
+          metricsCount: Object.keys(d.detected_metrics || {}).length,
+        })),
+      },
     ]);
     setLoading(true);
 
-    // Combine current attachments with farm doc library so follow-ups stay grounded
     const contextDocs = attached.length ? attached : documents;
     const res = await askAiAdvisor(question, farm, telemetry, labReports, locale, documents, contextDocs);
     const docWithMetrics = attached[0] || null;
@@ -144,51 +148,60 @@ export default function AiAdvisorView({
         const files = Array.from(e.dataTransfer.files || []);
         if (files[0]) stageFile(files[0]);
       }}
-      className={`madar-panel rounded-2xl p-4 flex flex-col h-[calc(100vh-205px)] min-h-[520px] transition ${dragActive ? 'ring-2 ring-madar-leaf' : ''}`}
+      className={`madar-panel rounded-2xl p-2.5 sm:p-4 flex flex-col h-[calc(100dvh-215px)] sm:h-[calc(100dvh-195px)] min-h-[470px] max-h-[820px] overflow-hidden min-w-0 transition ${dragActive ? 'ring-2 ring-madar-leaf' : ''}`}
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-madar-border">
-        <div className="flex items-center gap-2 text-madar-glow font-bold">
-          <Bot size={20} />
-          <h3>{ar ? 'مساعد مدار الذكي — أرفق PDF / Word / JSON / TXT داخل رسالتك' : 'Madar AI — Attach PDF / Word / JSON / TXT in Chat'}</h3>
+      {/* Compact Header */}
+      <div className="shrink-0 flex items-center justify-between gap-2 pb-2.5 border-b border-madar-border">
+        <div className="flex items-center gap-2 min-w-0">
+          <Bot size={20} className="text-madar-glow shrink-0" />
+          <div className="min-w-0">
+            <h3 className="font-bold text-sm sm:text-base text-white truncate">{ar ? 'مساعد مدار الذكي' : 'Madar AI Advisor'}</h3>
+            <p className="text-[10px] text-sky-300 truncate">{ar ? 'تحليل مباشر لملفات PDF · Word · JSON · TXT' : 'PDF · Word · JSON · TXT inside chat'}</p>
+          </div>
         </div>
-        <span className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-madar-navy border border-madar-border text-[11px] text-slate-300">
+        <span className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-madar-navy border border-madar-border text-[11px] text-slate-300 shrink-0">
           <ShieldCheck size={13} className="text-madar-glow" />
-          {ar ? 'تحليل مبني على بيانات الملف' : 'Strictly File-Grounded'}
+          {ar ? 'تحليل مبني على بيانات الملف' : 'File-Grounded'}
         </span>
       </div>
 
-      {/* Vault Quick-Attach Bar */}
+      {/* Vault Quick-Attach Bar (single-row scroll on mobile) */}
       {documents.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 py-2 border-b border-madar-border/50 text-[11px]">
-          <span className="text-slate-400">{ar ? 'ملفات المزرعة (اضغط لإرفاقها برسالتك):' : 'Click to attach to message:'}</span>
+        <div className="shrink-0 flex items-center gap-1.5 py-2 border-b border-madar-border/50 text-[11px] overflow-x-auto no-scrollbar sm:flex-wrap">
+          <span className="text-slate-400 shrink-0">{ar ? 'ملفاتك:' : 'Vault:'}</span>
           {documents.slice(0, 6).map((d) => (
-            <div key={d.id} className="flex items-center gap-1 bg-madar-navy border border-madar-border rounded-full px-2.5 py-0.5 text-sky-200">
+            <div key={d.id} className="flex items-center gap-1 bg-madar-navy border border-madar-border rounded-full px-2.5 py-0.5 text-sky-200 shrink-0">
               <button type="button" onClick={() => attachExistingDoc(d)} className="flex items-center gap-1 hover:text-emerald-300">
-                <FileText size={11} />
-                <span className="max-w-[150px] truncate">{d.file_name}</span>
+                <FileText size={11} className="shrink-0" />
+                <bdi dir="ltr" className="max-w-[130px] sm:max-w-[160px] truncate">{d.file_name}</bdi>
               </button>
               {onDeleteDocument && (
-                <button type="button" onClick={() => onDeleteDocument(d.id)} className="text-slate-500 hover:text-rose-400 ms-1"><Trash2 size={10} /></button>
+                <button type="button" onClick={() => onDeleteDocument(d.id)} className="text-slate-500 hover:text-rose-400 ms-0.5"><Trash2 size={10} /></button>
               )}
             </div>
           ))}
         </div>
       )}
 
-      {/* Conversation Thread */}
-      <div className="flex-1 overflow-y-auto custom-scroll py-4 space-y-3">
+      {/* Scrollable Conversation Thread */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll py-3 space-y-3 pe-0.5">
         {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
-            <div className={`max-w-3xl rounded-2xl px-4 py-3 text-sm space-y-2.5 ${m.role === 'user' ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-50' : 'bg-madar-card border border-madar-border text-slate-100'}`}>
+          <div key={i} className={`flex min-w-0 ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+            <div
+              className={`min-w-0 max-w-[94%] sm:max-w-[86%] lg:max-w-3xl rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 text-[13px] sm:text-sm leading-6 sm:leading-7 space-y-2 break-words [overflow-wrap:anywhere] ${
+                m.role === 'user'
+                  ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-50'
+                  : 'bg-madar-card border border-madar-border text-slate-100'
+              }`}
+            >
               {/* Attached file badges inside USER message */}
               {m.role === 'user' && m.attached?.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pb-1.5 border-b border-emerald-500/30">
                   {m.attached.map((a) => (
-                    <span key={a.id} className="flex items-center gap-1.5 text-[11px] bg-madar-navy/90 border border-sky-400/40 text-sky-200 px-2.5 py-1 rounded-lg">
-                      <FileText size={12} className="text-sky-400" />
-                      <b>{a.file_name}</b>
-                      <span className="text-[10px] text-emerald-300">({a.metricsCount > 0 ? `${a.metricsCount} قيم` : a.extension?.toUpperCase()})</span>
+                    <span key={a.id} className="flex items-center gap-1.5 text-[11px] bg-madar-navy/90 border border-sky-400/40 text-sky-200 px-2 py-0.5 rounded-lg max-w-full">
+                      <FileText size={12} className="text-sky-400 shrink-0" />
+                      <bdi dir="ltr" className="font-bold truncate">{a.file_name}</bdi>
+                      <span className="text-[10px] text-emerald-300 shrink-0">({a.metricsCount > 0 ? `${a.metricsCount} قيم` : a.extension?.toUpperCase()})</span>
                     </span>
                   ))}
                 </div>
@@ -196,42 +209,55 @@ export default function AiAdvisorView({
 
               {/* Metrics KPI strip inside AI reply if message analyzed an attached doc */}
               {m.role === 'assistant' && m.docCard?.detected_metrics && Object.keys(m.docCard.detected_metrics).length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pb-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 pb-1">
                   {Object.entries(m.docCard.detected_metrics).map(([k, v]) => (
-                    <div key={k} className="bg-madar-navy border border-emerald-500/30 rounded-xl p-2 text-center">
-                      <div className="text-[10px] text-slate-400">{METRIC_LABELS[k] || k}</div>
-                      <div className="font-bold text-emerald-300 text-sm">{v}</div>
+                    <div key={k} className="bg-madar-navy border border-emerald-500/30 rounded-xl p-1.5 sm:p-2 text-center min-w-0">
+                      <div className="text-[10px] text-slate-400 truncate">{METRIC_LABELS[k] || k}</div>
+                      <bdi dir="ltr" className="block font-bold font-mono tabular-nums text-emerald-300 text-xs sm:text-sm">{v}</bdi>
                     </div>
                   ))}
                 </div>
               )}
 
-              <div className="whitespace-pre-line leading-relaxed">{renderFormatted(m.text)}</div>
+              <div className="whitespace-pre-line">{renderBidiText(m.text)}</div>
 
               {m.docCard?.detected_coords && onJumpToCoords && (
                 <button
                   type="button"
                   onClick={() => onJumpToCoords(m.docCard.detected_coords)}
-                  className="flex items-center gap-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-xl font-semibold text-xs"
+                  className="flex items-center gap-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-xl font-semibold text-xs max-w-full"
                 >
-                  <MapPin size={13} />
-                  {ar ? `انتقل إلى إحداثيات الملف (${m.docCard.detected_coords.center_lat}, ${m.docCard.detected_coords.center_lng})` : 'Fly to File Coordinates'}
+                  <MapPin size={13} className="shrink-0" />
+                  <span className="truncate">
+                    {ar ? 'انتقل إلى الإحداثيات: ' : 'Fly to: '}
+                    <bdi dir="ltr" className="font-mono tabular-nums">
+                      {Number(m.docCard.detected_coords.center_lat).toFixed(6)}, {Number(m.docCard.detected_coords.center_lng).toFixed(6)}
+                    </bdi>
+                  </span>
                 </button>
               )}
 
               {m.docCard?.extracted_preview && (
-                <details className="text-[10px] text-slate-400">
-                  <summary className="cursor-pointer hover:text-sky-300">{ar ? `عرض النص المستخرج من ${m.docCard.file_name}` : 'Preview extracted text'}</summary>
-                  <p className="mt-1 p-2 bg-madar-navy rounded-lg whitespace-pre-line text-slate-300">{m.docCard.extracted_preview}</p>
+                <details className="text-[11px] text-slate-400">
+                  <summary className="cursor-pointer hover:text-sky-300">
+                    {ar ? 'عرض النص المستخرج من ' : 'Preview extracted text: '}
+                    <bdi dir="ltr">{m.docCard.file_name}</bdi>
+                  </summary>
+                  <p dir="auto" className="mt-1 p-2 bg-madar-navy rounded-lg whitespace-pre-line text-slate-300 max-h-40 overflow-y-auto break-words">
+                    {m.docCard.extracted_preview}
+                  </p>
                 </details>
               )}
 
               {m.role === 'assistant' && m.confidence_badge_ar && (
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-madar-border/70 text-[10px] text-slate-400">
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-madar-border/70 text-[10px] text-slate-400">
                   <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold">{m.confidence_badge_ar}</span>
                   <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">{m.mode === 'gemini_rag' ? t.geminiRag : t.ruleFallback}</span>
                   {m.sources?.length > 0 && (
-                    <span className="flex items-center gap-1"><BookOpen size={11} />{m.sources.join(' · ')}</span>
+                    <span dir="ltr" className="flex items-center gap-1 max-w-full truncate">
+                      <BookOpen size={11} className="shrink-0" />
+                      <span className="truncate">{m.sources.join(' · ')}</span>
+                    </span>
                   )}
                 </div>
               )}
@@ -244,12 +270,18 @@ export default function AiAdvisorView({
             <span>{ar ? 'جاري تحليل الرسالة والبيانات المرفقة...' : 'Analyzing message and attached files...'}</span>
           </div>
         )}
+        <div ref={threadEndRef} />
       </div>
 
-      {/* Quick Prompts */}
-      <div className="flex flex-wrap gap-1.5 pb-2">
+      {/* Quick Prompts (single horizontal strip on mobile so messages stay spacious!) */}
+      <div className="shrink-0 flex items-center gap-1.5 pb-2 overflow-x-auto no-scrollbar sm:flex-wrap">
         {QUICK_PROMPTS[locale].map((p) => (
-          <button key={p} onClick={() => send(p)} className="text-[11px] bg-madar-navy hover:bg-madar-card border border-madar-border rounded-full px-3 py-1 text-slate-200 transition">
+          <button
+            key={p}
+            type="button"
+            onClick={() => send(p)}
+            className="text-[11px] bg-madar-navy hover:bg-madar-card border border-madar-border rounded-full px-3 py-1 text-slate-200 transition whitespace-nowrap shrink-0"
+          >
             {p}
           </button>
         ))}
@@ -257,41 +289,41 @@ export default function AiAdvisorView({
 
       {/* Staged Attachment Chips INSIDE Message Composer */}
       {parseError && (
-        <div className="mb-2 text-xs bg-rose-500/15 border border-rose-500/40 text-rose-200 rounded-xl px-3 py-1.5">{parseError}</div>
+        <div className="shrink-0 mb-2 text-xs bg-rose-500/15 border border-rose-500/40 text-rose-200 rounded-xl px-3 py-1.5">{parseError}</div>
       )}
       {(stagedDocs.length > 0 || parsingFile) && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 bg-madar-navy/90 border border-sky-500/40 rounded-xl px-3 py-2">
+        <div className="shrink-0 mb-2 flex flex-wrap items-center gap-2 bg-madar-navy/90 border border-sky-500/40 rounded-xl px-2.5 py-1.5">
           {parsingFile && (
             <span className="flex items-center gap-1.5 text-xs text-sky-300">
               <Loader2 size={14} className="animate-spin" />
-              {ar ? 'جاري استخراج نص وبيانات الملف...' : 'Extracting file contents...'}
+              {ar ? 'جاري استخراج بيانات الملف...' : 'Extracting file...'}
             </span>
           )}
           {stagedDocs.map((d) => (
-            <div key={d.id} className="flex items-center gap-2 bg-madar-card border border-emerald-500/40 rounded-lg px-2.5 py-1 text-xs">
-              <FileText size={14} className="text-sky-400" />
-              <div>
-                <div className="font-bold text-white leading-tight">{d.file_name}</div>
+            <div key={d.id} className="flex items-center gap-2 bg-madar-card border border-emerald-500/40 rounded-lg px-2 py-1 text-xs max-w-full">
+              <FileText size={13} className="text-sky-400 shrink-0" />
+              <div className="min-w-0">
+                <bdi dir="ltr" className="block font-bold text-white leading-tight truncate max-w-[170px] sm:max-w-[260px]">{d.file_name}</bdi>
                 <div className="text-[10px] text-emerald-300">
                   {Object.keys(d.detected_metrics || {}).length > 0
-                    ? `${Object.keys(d.detected_metrics).length} ${ar ? 'قيمة مستخرجة جاهزة للتحليل' : 'metrics ready'}`
+                    ? `${Object.keys(d.detected_metrics).length} ${ar ? 'قيمة جاهزة للتحليل' : 'metrics ready'}`
                     : `${d.word_count || 0} ${ar ? 'كلمة جاهزة' : 'words ready'}`}
                 </div>
               </div>
-              <button type="button" onClick={() => removeStaged(d.id)} className="text-slate-400 hover:text-rose-400"><X size={14} /></button>
+              <button type="button" onClick={() => removeStaged(d.id)} className="text-slate-400 hover:text-rose-400 shrink-0"><X size={14} /></button>
             </div>
           ))}
           {stagedDocs.length > 0 && (
-            <span className="text-[10px] text-sky-300 flex items-center gap-1 ms-auto">
+            <span className="hidden sm:flex text-[10px] text-sky-300 items-center gap-1 ms-auto">
               <Sparkles size={11} />
-              {ar ? 'اكتب سؤالك واضغط إرسال لتحليل الملف' : 'Type your prompt and click Send'}
+              {ar ? 'اكتب سؤالك واضغط إرسال' : 'Type prompt & Send'}
             </span>
           )}
         </div>
       )}
 
-      {/* Composer Input */}
-      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
+      {/* Pinned Composer Input */}
+      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="shrink-0 flex items-center gap-1.5 sm:gap-2 min-w-0 pt-1">
         <input
           ref={fileInputRef}
           type="file"
@@ -308,7 +340,7 @@ export default function AiAdvisorView({
           onClick={() => fileInputRef.current?.click()}
           disabled={parsingFile}
           title={ar ? 'إرفاق PDF أو Word أو JSON أو TXT داخل الرسالة' : 'Attach PDF / Word / JSON / TXT'}
-          className="bg-madar-navy hover:bg-madar-card border border-sky-500/40 text-sky-300 hover:text-white px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold shrink-0"
+          className="bg-madar-navy hover:bg-madar-card border border-sky-500/40 text-sky-300 hover:text-white px-2.5 sm:px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold shrink-0"
         >
           {parsingFile ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}
           <span className="hidden sm:inline">{ar ? 'إرفاق ملف' : 'Attach'}</span>
@@ -316,15 +348,20 @@ export default function AiAdvisorView({
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          dir="auto"
           placeholder={
             stagedDocs.length
-              ? (ar ? 'اكتب سؤالك حول الملف المرفق واضغط إرسال...' : 'Ask about the attached file and press Send...')
-              : (ar ? 'اكتب رسالتك أو اضغط إرفاق PDF/Word/JSON/TXT...' : 'Type a message or attach PDF/Word/JSON/TXT...')
+              ? (ar ? 'اكتب سؤالك حول الملف...' : 'Ask about the attached file...')
+              : (ar ? 'اكتب رسالتك أو أرفق ملفاً...' : 'Message or attach PDF/Word/JSON/TXT...')
           }
-          className="flex-1 bg-madar-navy border border-madar-border rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-madar-leaf"
+          className="flex-1 min-w-0 bg-madar-navy border border-madar-border rounded-xl px-3 sm:px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-madar-leaf"
         />
-        <button type="submit" disabled={(!input.trim() && stagedDocs.length === 0) || loading || parsingFile} className="madar-active-pill text-white px-4 py-2.5 rounded-xl flex items-center gap-1.5 font-semibold text-sm shrink-0 disabled:opacity-40">
-          <Send size={15} /><span>{ar ? 'إرسال' : 'Send'}</span>
+        <button
+          type="submit"
+          disabled={(!input.trim() && stagedDocs.length === 0) || loading || parsingFile}
+          className="madar-active-pill text-white px-3 sm:px-4 py-2.5 rounded-xl flex items-center gap-1.5 font-semibold text-xs sm:text-sm shrink-0 disabled:opacity-40"
+        >
+          <Send size={15} /><span className="hidden sm:inline">{ar ? 'إرسال' : 'Send'}</span>
         </button>
       </form>
     </div>
